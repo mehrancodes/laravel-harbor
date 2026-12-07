@@ -93,6 +93,8 @@ class ForgeSetting
      */
     public ?string $directory = null;
 
+    public ?string $rootDirectory = null;
+
     /**
      * Pattern for subdomains.
      */
@@ -301,6 +303,7 @@ class ForgeSetting
             'project_type' => ['string'],
             'php_version' => ['nullable', 'string'],
             'directory' => ['nullable', 'string'],
+            'root_directory' => ['nullable', 'string', 'regex:/^\S+$/'],
             'subdomain_pattern' => ['nullable', 'string'],
             'command' => ['nullable', 'string'],
             'nginx_template' => ['nullable', 'int'],

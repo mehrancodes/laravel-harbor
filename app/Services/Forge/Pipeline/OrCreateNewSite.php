@@ -47,6 +47,7 @@ class OrCreateNewSite
             'www_redirect_type' => 'none',
             'allow_wildcard_subdomains' => false,
             'php_version' => $service->setting->phpVersion,
+            'root_directory' => $service->setting->rootDirectory,
             'web_directory' => $service->setting->directory,
             'source_control_provider' => $service->setting->gitProvider,
             'repository' => $service->setting->gitProvider !== 'custom' ? $service->setting->repository : $service->setting->repositoryUrl,
