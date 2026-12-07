@@ -89,6 +89,40 @@ test('it omits web_directory when directory is null', function () {
         ->toBe($service);
 });
 
+test('it sends root_directory when configured', function () {
+    $service = mockForgeServiceForSiteCreation(directory: '/public');
+    $service->setting->rootDirectory = '/home/forge/preview.harbor.test/current';
+    $createdSite = fakeCreatedSite();
+
+    $service->shouldReceive('getFormattedDomainName')
+        ->once()
+        ->andReturn('preview.harbor.test');
+
+    $payload = expectedSitePayload('preview.harbor.test', '/public');
+    $payload = [
+        ...array_slice($payload, 0, 6, true),
+        'root_directory' => '/home/forge/preview.harbor.test/current',
+        ...array_slice($payload, 6, null, true),
+    ];
+
+    $service->shouldReceive('createSite')
+        ->once()
+        ->with('111111', $payload)
+        ->andReturn($createdSite);
+
+    $service->shouldReceive('setSite')
+        ->once()
+        ->with($createdSite);
+
+    $service->shouldReceive('getFormattedAliases')
+        ->once()
+        ->andReturn([]);
+
+    expect(
+        app(OrCreateNewSite::class)($service, fn ($service) => $service)
+    )->toBe($service);
+});
+
 test('it includes custom deploy key pair when provided', function () {
     $service = mockForgeServiceForSiteCreation(directory: '/public');
     $createdSite = fakeCreatedSite();
@@ -130,6 +164,7 @@ function mockForgeServiceForSiteCreation(?string $directory): ForgeService
     $setting->projectType = 'php';
     $setting->phpVersion = 'php82';
     $setting->directory = $directory;
+    $setting->rootDirectory = null;
     $setting->gitProvider = 'github';
     $setting->repository = 'acme/example';
     $setting->repositoryUrl = null;

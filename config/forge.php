@@ -68,6 +68,8 @@ return [
     // The directory to deploy the site to (default: '/public').
     'directory' => env('FORGE_DIRECTORY', '/public'),
 
+    'root_directory' => env('FORGE_ROOT_DIRECTORY'),
+
     // Flag indicating if site isolation is needed (default: false).
     'site_isolation_required' => env('FORGE_SITE_ISOLATION', false),
 
