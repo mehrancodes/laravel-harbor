@@ -28,6 +28,12 @@ class ObtainLetsEncryptCertification
             return $next($service);
         }
 
+        if ($service->usesOnForgeDomain()) {
+            $this->information('---> Skipping SSL certificate: on-forge.com domains are served over HTTPS by Forge.');
+
+            return $next($service);
+        }
+
         $this->information('Processing SSL certificate operations.');
 
         try {

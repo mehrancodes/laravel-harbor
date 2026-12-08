@@ -30,6 +30,11 @@ use RuntimeException;
 class ForgeService
 {
     /**
+     * Base domain of Forge's free, Cloudflare-proxied site domains.
+     */
+    public const ON_FORGE_DOMAIN = 'on-forge.com';
+
+    /**
      * The Forge server instance.
      */
     public ?ForgeServerData $server = null;
@@ -74,14 +79,42 @@ class ForgeService
         );
     }
 
+    /**
+     * Whether the site should use Forge's free on-forge.com domain.
+     * Enabled when FORGE_DOMAIN is empty or set to "on-forge.com".
+     */
+    public function usesOnForgeDomain(): bool
+    {
+        $domain = Str::lower(trim((string) $this->setting->domain));
+
+        return $domain === '' || $domain === self::ON_FORGE_DOMAIN;
+    }
+
+    /**
+     * The site's subdomain label: SUBDOMAIN_NAME or the formatted branch name.
+     */
+    public function getSubdomain(): string
+    {
+        return $this->setting->subdomainName ?? $this->getFormattedBranchName();
+    }
+
     public function getFormattedDomainName(): string
     {
-        $subdomain = $this->setting->subdomainName ?? $this->getFormattedBranchName();
-
         return GenerateDomainName::run(
-            $this->setting->domain,
-            $subdomain
+            $this->usesOnForgeDomain() ? self::ON_FORGE_DOMAIN : $this->setting->domain,
+            $this->getSubdomain()
         );
+    }
+
+    /**
+     * The "name" sent to Forge when creating the site. On-forge sites only
+     * accept the subdomain label; custom sites take the full domain.
+     */
+    public function getSiteName(): string
+    {
+        return $this->usesOnForgeDomain()
+            ? $this->getSubdomain()
+            : $this->getFormattedDomainName();
     }
 
     public function getFormattedAliases(): array
@@ -90,8 +123,8 @@ class ForgeService
             return [];
         }
 
-        $subdomain = $this->setting->subdomainName ?? $this->getFormattedBranchName();
-        
+        $subdomain = $this->getSubdomain();
+
         return collect(explode(',', $this->setting->aliases))
             ->map(fn($alias) => GenerateDomainName::run(trim($alias), $subdomain))
             ->toArray();
@@ -150,12 +183,25 @@ class ForgeService
     public function findSite(string $serverId): ?ForgeSiteData
     {
         foreach ($this->client->listSites($serverId) as $site) {
-            if ($site->name === $this->getFormattedDomainName()) {
+            if ($this->siteMatches($site)) {
                 return $site;
             }
         }
 
         return null;
+    }
+
+    protected function siteMatches(ForgeSiteData $site): bool
+    {
+        if (! $this->usesOnForgeDomain()) {
+            return $site->name === $this->getFormattedDomainName();
+        }
+
+        $label = $this->getSubdomain();
+
+        // Forge may report an on-forge site by its label or by its full host name.
+        return $site->name === $label
+            || (Str::startsWith($site->name, "{$label}.") && Str::endsWith($site->name, '.'.self::ON_FORGE_DOMAIN));
     }
 
     public function markSiteAsNewlyMade(): void
@@ -167,6 +213,19 @@ class ForgeService
     {
         if ($this->setting->environmentUrl) {
             return $this->setting->environmentUrl;
+        }
+
+        if ($this->usesOnForgeDomain()) {
+            // On-forge domains are served over HTTPS by Cloudflare.
+            if (filled($this->site->url)) {
+                return Str::replaceStart('http://', 'https://', $this->site->url);
+            }
+
+            $host = Str::contains($this->site->name, '.')
+                ? $this->site->name
+                : GenerateDomainName::run(self::ON_FORGE_DOMAIN, $this->site->name);
+
+            return 'https://'.$host;
         }
 
         return ($this->setting->sslRequired ? 'https://' : 'http://') . $this->site->name;

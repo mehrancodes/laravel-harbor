@@ -26,7 +26,7 @@ class UpdateForgeEnvironmentVariables
             $service->database
         );
 
-        if ($service->setting->sslRequired) {
+        if ($service->setting->sslRequired || $service->usesOnForgeDomain()) {
             $newKeys = array_merge($newKeys, ['APP_URL' => $service->getSiteLink()]);
         }
 
