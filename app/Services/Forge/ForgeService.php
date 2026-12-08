@@ -35,6 +35,16 @@ class ForgeService
     public const ON_FORGE_DOMAIN = 'on-forge.com';
 
     /**
+     * Maximum length of a single DNS label.
+     */
+    public const DNS_LABEL_MAX_LENGTH = 63;
+
+    /**
+     * Number of hex characters in the fallback suffix ("<label>-<hash>").
+     */
+    public const FALLBACK_HASH_LENGTH = 6;
+
+    /**
      * The Forge server instance.
      */
     public ?ForgeServerData $server = null;
@@ -117,6 +127,33 @@ class ForgeService
             : $this->getFormattedDomainName();
     }
 
+    /**
+     * The label used when the plain on-forge.com name is already taken.
+     *
+     * on-forge.com names are global across every Forge user, so a plain label such as
+     * "pr-42" may belong to someone else. The fallback is "<label>-<hash>" where
+     * <hash> is the first 6 hex characters of sha1("<server id>|<repository>|<label>").
+     * Every input is stable between runs of the same preview, so provision re-runs and
+     * teardown always arrive at the same name (nothing random per run). The label is
+     * lowercased (Forge compares names case-insensitively) and the base is truncated
+     * so the whole label stays within the 63 character DNS limit.
+     */
+    public function getFallbackSubdomain(): string
+    {
+        $label = Str::lower($this->getSubdomain());
+
+        $hash = substr(
+            sha1(implode('|', [$this->setting->server, $this->setting->repository ?? '', $label])),
+            0,
+            self::FALLBACK_HASH_LENGTH
+        );
+
+        $maxBaseLength = self::DNS_LABEL_MAX_LENGTH - self::FALLBACK_HASH_LENGTH - 1;
+        $base = rtrim(substr($label, 0, $maxBaseLength), '-');
+
+        return "{$base}-{$hash}";
+    }
+
     public function getFormattedAliases(): array
     {
         if ($this->setting->aliases === null || $this->setting->aliases === '') {
@@ -154,6 +191,8 @@ class ForgeService
 
     public function getDeployKeyTitle(): string
     {
+        // Always built from the plain name so provision (before the site exists) and
+        // teardown agree on the title, even when the site got the fallback name.
         return sprintf('Preview deploy key %s', $this->getFormattedDomainName());
     }
 
@@ -180,24 +219,37 @@ class ForgeService
         return $this->site;
     }
 
+    /**
+     * Find the preview's site. In on-forge mode the plain label is checked first
+     * and the fallback label ("<label>-<hash>") second, so a site that had to be
+     * created with the fallback name is found again on re-runs and at teardown.
+     */
     public function findSite(string $serverId): ?ForgeSiteData
     {
-        foreach ($this->client->listSites($serverId) as $site) {
-            if ($this->siteMatches($site)) {
-                return $site;
+        $sites = $this->client->listSites($serverId);
+
+        $labels = $this->usesOnForgeDomain()
+            ? [$this->getSubdomain(), $this->getFallbackSubdomain()]
+            : [null];
+
+        foreach ($labels as $label) {
+            foreach ($sites as $site) {
+                if ($this->siteMatches($site, $label)) {
+                    return $site;
+                }
             }
         }
 
         return null;
     }
 
-    protected function siteMatches(ForgeSiteData $site): bool
+    protected function siteMatches(ForgeSiteData $site, ?string $label = null): bool
     {
         if (! $this->usesOnForgeDomain()) {
             return $site->name === $this->getFormattedDomainName();
         }
 
-        $label = $this->getSubdomain();
+        $label ??= $this->getSubdomain();
 
         // Forge may report an on-forge site by its label or by its full host name.
         return $site->name === $label
