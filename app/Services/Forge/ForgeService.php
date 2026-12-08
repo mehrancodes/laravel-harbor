@@ -35,6 +35,16 @@ class ForgeService
     public const ON_FORGE_DOMAIN = 'on-forge.com';
 
     /**
+     * Maximum length of a single DNS label.
+     */
+    public const DNS_LABEL_MAX_LENGTH = 63;
+
+    /**
+     * Number of hex characters in the on-forge.com suffix ("<label>-<hash>").
+     */
+    public const ON_FORGE_SUFFIX_LENGTH = 6;
+
+    /**
      * The Forge server instance.
      */
     public ?ForgeServerData $server = null;
@@ -108,13 +118,41 @@ class ForgeService
 
     /**
      * The "name" sent to Forge when creating the site. On-forge sites only
-     * accept the subdomain label; custom sites take the full domain.
+     * accept the subdomain label, and always get the deterministic suffix
+     * ("<label>-<hash>"); custom sites take the full domain.
      */
     public function getSiteName(): string
     {
         return $this->usesOnForgeDomain()
-            ? $this->getSubdomain()
+            ? $this->getSuffixedSubdomain()
             : $this->getFormattedDomainName();
+    }
+
+    /**
+     * The on-forge.com label Harbor uses: always "<label>-<hash>".
+     *
+     * on-forge.com names are global across every Forge user, so a plain label such as
+     * "pr-42" may belong to someone else. <hash> is the first 6 hex characters of
+     * sha1("<server id>|<repository>|<label>"). Every input is stable between runs of
+     * the same preview, so provision re-runs and teardown always arrive at the same
+     * name (nothing random per run). The label is lowercased (Forge compares names
+     * case-insensitively) and the base is truncated so the whole label stays within
+     * the 63 character DNS limit.
+     */
+    public function getSuffixedSubdomain(): string
+    {
+        $label = Str::lower($this->getSubdomain());
+
+        $hash = substr(
+            sha1(implode('|', [$this->setting->server, $this->setting->repository ?? '', $label])),
+            0,
+            self::ON_FORGE_SUFFIX_LENGTH
+        );
+
+        $maxBaseLength = self::DNS_LABEL_MAX_LENGTH - self::ON_FORGE_SUFFIX_LENGTH - 1;
+        $base = rtrim(substr($label, 0, $maxBaseLength), '-');
+
+        return "{$base}-{$hash}";
     }
 
     public function getFormattedAliases(): array
@@ -154,6 +192,8 @@ class ForgeService
 
     public function getDeployKeyTitle(): string
     {
+        // Built from the plain label (not the suffixed on-forge name). FORGE_ALIASES
+        // also stay on the plain label: both live outside the global on-forge.com namespace.
         return sprintf('Preview deploy key %s', $this->getFormattedDomainName());
     }
 
@@ -180,6 +220,10 @@ class ForgeService
         return $this->site;
     }
 
+    /**
+     * Find the preview's site. In on-forge mode it matches the suffixed label
+     * ("<label>-<hash>") only, the same name create uses.
+     */
     public function findSite(string $serverId): ?ForgeSiteData
     {
         foreach ($this->client->listSites($serverId) as $site) {
@@ -197,7 +241,7 @@ class ForgeService
             return $site->name === $this->getFormattedDomainName();
         }
 
-        $label = $this->getSubdomain();
+        $label = $this->getSuffixedSubdomain();
 
         // Forge may report an on-forge site by its label or by its full host name.
         return $site->name === $label

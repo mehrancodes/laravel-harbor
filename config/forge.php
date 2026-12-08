@@ -12,6 +12,8 @@ return [
 
     // Website's domain name. Leave empty (or set to "on-forge.com") to use
     // Forge's free on-forge.com domain, e.g. https://<branch>.on-forge.com.
+    // on-forge.com names are global across all Forge users, so Harbor always adds a
+    // stable suffix: <name>-<hash>, e.g. https://pr-42-1a2b3c.on-forge.com.
     'domain' => env('FORGE_DOMAIN'),
 
     // Website's aliases
