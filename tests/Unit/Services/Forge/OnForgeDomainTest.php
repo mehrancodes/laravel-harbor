@@ -49,18 +49,24 @@ test('it enables on-forge mode when the domain is empty or on-forge.com', functi
     'custom domain' => ['harbor.test', false],
 ]);
 
-test('it uses the subdomain label as the site name in on-forge mode', function () {
+test('it uses the suffixed subdomain label as the site name in on-forge mode', function () {
     $service = new ForgeService(onForgeSetting(null), Mockery::mock(ForgeClient::class));
+    $suffixed = $service->getSuffixedSubdomain();
 
     expect($service->getSubdomain())->toBe('feature-login-page')
-        ->and($service->getSiteName())->toBe('feature-login-page')
+        ->and($suffixed)->toMatch('/^feature-login-page-[0-9a-f]{6}$/')
+        ->and($service->getSiteName())->toBe($suffixed)
         ->and($service->getFormattedDomainName())->toBe('feature-login-page.on-forge.com');
 });
 
 test('it prefers SUBDOMAIN_NAME as the on-forge label', function () {
     $service = new ForgeService(onForgeSetting('on-forge.com', 'pr-42'), Mockery::mock(ForgeClient::class));
 
-    expect($service->getSiteName())->toBe('pr-42');
+    $suffixed = $service->getSuffixedSubdomain();
+
+    expect($service->getSubdomain())->toBe('pr-42')
+        ->and($suffixed)->toMatch('/^pr-42-[0-9a-f]{6}$/')
+        ->and($service->getSiteName())->toBe($suffixed);
 });
 
 test('it keeps using the full domain as the site name in custom mode', function () {
@@ -70,20 +76,22 @@ test('it keeps using the full domain as the site name in custom mode', function 
         ->and($service->getFormattedDomainName())->toBe('pr-42.harbor.test');
 });
 
-test('it finds an on-forge site by its label or full on-forge host name', function (string $siteName) {
+test('it finds an on-forge site by its suffixed label or full on-forge host name', function (bool $fullHost) {
+    $suffixed = (new ForgeService(onForgeSetting(null, 'pr-42'), Mockery::mock(ForgeClient::class)))->getSuffixedSubdomain();
+
     $client = Mockery::mock(ForgeClient::class);
     $client->shouldReceive('listSites')->with('111111')->andReturn([
         onForgeSite('pr-4.on-forge.com', id: 1),
         onForgeSite('pr-42.harbor.test', id: 2),
-        onForgeSite($siteName, id: 3),
+        onForgeSite($fullHost ? "{$suffixed}.on-forge.com" : $suffixed, id: 3),
     ]);
 
     $service = new ForgeService(onForgeSetting(null, 'pr-42'), $client);
 
     expect($service->findSite('111111')?->id)->toBe(3);
 })->with([
-    'label' => ['pr-42'],
-    'full host' => ['pr-42.on-forge.com'],
+    'label' => [false],
+    'full host' => [true],
 ]);
 
 test('it does not match custom domain sites in on-forge mode', function () {

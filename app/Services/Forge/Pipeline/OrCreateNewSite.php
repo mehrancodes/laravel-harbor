@@ -39,51 +39,26 @@ class OrCreateNewSite
     }
 
     /**
-     * Create the site. on-forge.com names are global across all Forge users, so when
-     * Forge answers 422 "The provided name is unavailable." we retry exactly once with
-     * the deterministic fallback name "<label>-<hash>" (see ForgeService::getFallbackSubdomain()).
+     * Create the site. In on-forge mode the name already carries the deterministic
+     * suffix "<label>-<hash>" (see ForgeService::getSuffixedSubdomain()), so there is no
+     * retry. If Forge still answers 422 "The provided name is unavailable.", fail with
+     * a message telling the user to pick another SUBDOMAIN_NAME.
      */
     private function createSite(ForgeService $service): ForgeSiteData
     {
-        $data = $this->gatherSiteData($service);
-
         try {
-            return $service->createSite($service->setting->server, $data);
+            return $service->createSite($service->setting->server, $this->gatherSiteData($service));
         } catch (ForgeValidationException $e) {
             if (! $service->usesOnForgeDomain() || ! $this->isNameUnavailable($e)) {
                 throw $e;
             }
 
-            $plain = (string) $data['name'];
-            $fallback = $service->getFallbackSubdomain();
+            $message = sprintf(
+                "The on-forge.com name '%s' is already taken by another Forge site. Set SUBDOMAIN_NAME to a different value.",
+                $service->getSiteName()
+            );
 
-            $this->warning(sprintf(
-                "---> The on-forge.com name '%s' is already taken. Retrying with the fallback name '%s'.",
-                $plain,
-                $fallback
-            ));
-
-            $data['name'] = $fallback;
-
-            try {
-                $site = $service->createSite($service->setting->server, $data);
-            } catch (ForgeValidationException $retryException) {
-                if (! $this->isNameUnavailable($retryException)) {
-                    throw $retryException;
-                }
-
-                $message = sprintf(
-                    "The on-forge.com name '%s' (and fallback '%s') is already taken by another Forge site. Set SUBDOMAIN_NAME to a different value.",
-                    $plain,
-                    $fallback
-                );
-
-                throw new ForgeValidationException($message, 422, [$message]);
-            }
-
-            $this->information(sprintf("---> Created the site with the fallback name '%s'.", $fallback));
-
-            return $site;
+            throw new ForgeValidationException($message, 422, [$message]);
         }
     }
 
