@@ -10,7 +10,8 @@ return [
     // Forge Identifier for the server.
     'server' => env('FORGE_SERVER'),
 
-    // Website's domain name.
+    // Website's domain name. Leave empty (or set to "on-forge.com") to use
+    // Forge's free on-forge.com domain, e.g. https://<branch>.on-forge.com.
     'domain' => env('FORGE_DOMAIN'),
 
     // Website's aliases

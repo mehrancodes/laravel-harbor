@@ -42,8 +42,8 @@ class OrCreateNewSite
     {
         $data = [
             'type' => $service->setting->projectType,
-            'domain_mode' => 'custom',
-            'name' => $service->getFormattedDomainName(),
+            'domain_mode' => $service->usesOnForgeDomain() ? 'on-forge' : 'custom',
+            'name' => $service->getSiteName(),
             'www_redirect_type' => 'none',
             'allow_wildcard_subdomains' => false,
             'php_version' => $service->setting->phpVersion,

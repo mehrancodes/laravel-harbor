@@ -39,9 +39,10 @@ class ForgeSetting
     public string $server;
 
     /**
-     * Website's domain name.
+     * Website's domain name. Leave empty (or set to "on-forge.com")
+     * to use Forge's free on-forge.com domain.
      */
-    public string $domain;
+    public ?string $domain = null;
 
     /**
      * Website's aliases.
@@ -292,7 +293,7 @@ class ForgeSetting
             'token' => ['required'],
             'organization' => ['required', 'string'],
             'server' => ['required'],
-            'domain' => ['required'],
+            'domain' => ['nullable', 'string'],
             'aliases' => ['nullable', 'string'],
             'git_provider' => ['required', 'in:github,gitlab,gitlab-custom,bitbucket,custom'],
             'git_api_provider' => ['nullable', 'in:github,gitlab,gitlab-custom'],
