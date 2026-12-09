@@ -24,7 +24,6 @@ use App\Services\Forge\Pipeline\EnableInertiaSupport;
 use App\Services\Forge\Pipeline\EnsureJobScheduled;
 use App\Services\Forge\Pipeline\FindServer;
 use App\Services\Forge\Pipeline\FindSite;
-use App\Services\Forge\Pipeline\InstallGitRepository;
 use App\Services\Forge\Pipeline\NginxTemplateSearchReplace;
 use App\Services\Forge\Pipeline\ObtainLetsEncryptCertification;
 use App\Services\Forge\Pipeline\OrCreateNewSite;
@@ -55,7 +54,6 @@ class ProvisionCommand extends Command
                 OrCreateNewSite::class,
                 NginxTemplateSearchReplace::class,
                 CreateDatabase::class,
-                InstallGitRepository::class,
                 ObtainLetsEncryptCertification::class,
                 UpdateEnvironmentVariables::class,
                 UpdateDeployScript::class,

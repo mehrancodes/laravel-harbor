@@ -91,7 +91,7 @@ return [
     // Flag indicating if Harbor should remove the existing old database (default: false).
     'force_delete_old_database' => env('FORCE_DELETE_OLD_DATABASE', false),
 
-    // Flag to enable Quick Deploy (default: true).
+    // Flag to enable Quick Deploy (default: false).
     'quick_deploy' => env('FORGE_QUICK_DEPLOY', false),
 
     // Override default database and database username, if needed. Defaults to the site name.

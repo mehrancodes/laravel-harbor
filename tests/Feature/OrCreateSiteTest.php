@@ -1,10 +1,19 @@
 <?php
 
 use App\Services\Forge\Api\Exceptions\ForgeValidationException as ValidationException;
+use App\Services\Forge\Api\ForgeClient;
+use App\Services\Forge\Api\ForgeConnector;
+use App\Services\Forge\Api\SaloonForgeClient;
+use App\Services\Forge\Api\Support\CursorPaginator;
 use App\Services\Forge\Data\ForgeSiteData;
 use App\Services\Forge\ForgeService;
 use App\Services\Forge\ForgeSetting;
 use App\Services\Forge\Pipeline\OrCreateNewSite;
+use Saloon\Enums\Method;
+use Saloon\Http\Faking\MockClient;
+use Saloon\Http\Faking\MockResponse;
+use Saloon\Http\Request;
+use Saloon\Http\Response;
 
 test('it fails on incorrect payload', function ($site, $expectedErrors) {
     $service = mockForgeServiceForSiteCreation(directory: '/public');
@@ -186,6 +195,87 @@ test('it creates the site on an on-forge.com domain using only the subdomain lab
         app(OrCreateNewSite::class)($service, fn ($service) => $service)
     )->toBe($service);
 });
+
+test('provisioning sets quick deploy only in the create-site payload', function (bool $quickDeploy) {
+    configureForgeProvisioning(['quick_deploy' => $quickDeploy]);
+
+    $mock = new MockClient([
+        MockResponse::make(['data' => ['id' => '111111', 'type' => 'servers']]),
+        MockResponse::make(['data' => []]),
+        MockResponse::make(['data' => [
+            'id' => '1',
+            'type' => 'sites',
+            'attributes' => [
+                'name' => 'preview.harbor.test',
+                'status' => 'installed',
+                'repository' => 'acme/example',
+            ],
+        ]], 201),
+        MockResponse::make([], 202),
+    ]);
+    $connector = new ForgeConnector('token');
+    $connector->withMockClient($mock);
+
+    $this->app->instance(ForgeClient::class, new SaloonForgeClient($connector, new CursorPaginator, 'my-org'));
+
+    $this->artisan('provision')->assertExitCode(0);
+
+    $mock->assertSentInOrder([
+        fn (Request $request) => $request->getMethod() === Method::GET
+            && $request->resolveEndpoint() === '/orgs/my-org/servers/111111',
+        fn (Request $request) => $request->getMethod() === Method::GET
+            && $request->resolveEndpoint() === '/orgs/my-org/servers/111111/sites',
+        fn (Request $request) => $request->getMethod() === Method::POST
+            && $request->resolveEndpoint() === '/orgs/my-org/servers/111111/sites'
+            && $request->body()->all()['push_to_deploy'] === $quickDeploy,
+        fn (Request $request) => $request->getMethod() === Method::POST
+            && $request->resolveEndpoint() === '/orgs/my-org/servers/111111/sites/1/deployments',
+    ]);
+    $mock->assertNotSent(fn (Request $request, Response $response) => str_contains(
+        $response->getPsrRequest()->getUri()->getPath(), 'push-to-deploy'
+    ));
+})->with([
+    'quick deploy enabled' => [true],
+    'quick deploy disabled' => [false],
+]);
+
+function configureForgeProvisioning(array $overrides = []): void
+{
+    config()->set('forge', array_replace([
+        'token' => 'token',
+        'organization' => 'my-org',
+        'server' => '111111',
+        'domain' => 'harbor.test',
+        'aliases' => null,
+        'git_provider' => 'github',
+        'git_api_provider' => null,
+        'git_token' => null,
+        'repository' => 'acme/example',
+        'branch' => 'main',
+        'subdomain_name' => 'preview',
+        'subdomain_pattern' => null,
+        'environment_url' => null,
+        'project_type' => 'php',
+        'php_version' => 'php82',
+        'directory' => '/public',
+        'quick_deploy' => false,
+        'deploy_key' => false,
+        'deploy_key_public' => null,
+        'deploy_key_private' => null,
+        'site_isolation_required' => false,
+        'db_creation_required' => false,
+        'ssl_required' => false,
+        'wait_on_deploy' => false,
+        'job_scheduler_required' => false,
+        'git_comment_enabled' => false,
+        'slack_announcement_enabled' => false,
+        'inertia_ssr_enabled' => false,
+        'webhook_url' => null,
+        'queue_workers' => null,
+        'daemons' => null,
+        'timeout_seconds' => 30,
+    ], $overrides));
+}
 
 function mockForgeServiceForSiteCreation(?string $directory): ForgeService
 {
