@@ -310,11 +310,6 @@ class ForgeService
         }
     }
 
-    public function enableQuickDeploy(): void
-    {
-        $this->client->enableQuickDeploy($this->setting->server, $this->site->id);
-    }
-
     public function executeSiteCommand(string $command): void
     {
         $this->client->runSiteCommand($this->setting->server, $this->site->id, $command);
