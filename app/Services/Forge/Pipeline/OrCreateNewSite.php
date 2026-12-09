@@ -33,6 +33,8 @@ class OrCreateNewSite
 
             $service->setSite($site);
             $this->addAliases($service);
+        } elseif (is_null($service->site->repository)) {
+            $this->warning('Automatic repository installation for existing sites is not available on the new Forge API yet.');
         }
 
         return $next($service);
