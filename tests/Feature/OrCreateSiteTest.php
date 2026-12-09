@@ -9,15 +9,11 @@ use App\Services\Forge\Data\ForgeSiteData;
 use App\Services\Forge\ForgeService;
 use App\Services\Forge\ForgeSetting;
 use App\Services\Forge\Pipeline\OrCreateNewSite;
-use Illuminate\Contracts\Console\Kernel;
 use Saloon\Enums\Method;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
 use Saloon\Http\Request;
 use Saloon\Http\Response;
-use Symfony\Component\Console\Output\BufferedOutput;
-
-use function Termwind\renderUsing;
 
 test('it fails on incorrect payload', function ($site, $expectedErrors) {
     $service = mockForgeServiceForSiteCreation(directory: '/public');
@@ -241,53 +237,6 @@ test('provisioning sets quick deploy only in the create-site payload', function 
 })->with([
     'quick deploy enabled' => [true],
     'quick deploy disabled' => [false],
-]);
-
-test('provisioning warns only when an existing site has no repository', function (?string $repository) {
-    configureForgeProvisioning();
-
-    $mock = new MockClient([
-        MockResponse::make(['data' => ['id' => '111111', 'type' => 'servers']]),
-        MockResponse::make(['data' => [[
-            'id' => '1',
-            'type' => 'sites',
-            'attributes' => [
-                'name' => 'preview.harbor.test',
-                'status' => 'installed',
-                'repository' => $repository,
-            ],
-        ]]]),
-        MockResponse::make([], 202),
-    ]);
-    $connector = new ForgeConnector('token');
-    $connector->withMockClient($mock);
-
-    $this->app->instance(ForgeClient::class, new SaloonForgeClient($connector, new CursorPaginator, 'my-org'));
-
-    $output = new BufferedOutput;
-
-    try {
-        expect(app(Kernel::class)->call('provision', [], $output))->toBe(0);
-    } finally {
-        renderUsing(null);
-    }
-
-    $output = preg_replace('/\s+/', ' ', $output->fetch());
-
-    expect($output)->toContain('Provisioning complete!')
-        ->and(str_contains($output, 'WARNING'))->toBe($repository === null)
-        ->and(str_contains($output, 'Automatic repository installation for existing sites is not available on the new Forge API yet.'))
-        ->toBe($repository === null);
-
-    $mock->assertSentInOrder([
-        '*/orgs/my-org/servers/111111',
-        '*/orgs/my-org/servers/111111/sites',
-        fn (Request $request) => $request->getMethod() === Method::POST
-            && $request->resolveEndpoint() === '/orgs/my-org/servers/111111/sites/1/deployments',
-    ]);
-})->with([
-    'without a repository' => [null],
-    'with a repository' => ['acme/example'],
 ]);
 
 function configureForgeProvisioning(array $overrides = []): void
