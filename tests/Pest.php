@@ -5,6 +5,7 @@ use App\Services\Forge\Data\ForgeServerData;
 use App\Services\Forge\Data\ForgeSiteData;
 use App\Services\Forge\ForgeService;
 use App\Services\Forge\ForgeSetting;
+use Tests\TestCase;
 
 /*
 |--------------------------------------------------------------------------
@@ -17,7 +18,7 @@ use App\Services\Forge\ForgeSetting;
 |
 */
 
-uses(Tests\TestCase::class)->in('Feature');
+uses(TestCase::class)->in('Feature');
 
 /*
 |--------------------------------------------------------------------------
