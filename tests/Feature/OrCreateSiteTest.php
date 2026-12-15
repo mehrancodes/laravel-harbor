@@ -264,6 +264,9 @@ function configureForgeProvisioning(array $overrides = []): void
         'deploy_key_private' => null,
         'site_isolation_required' => false,
         'db_creation_required' => false,
+        'db_import_sql' => null,
+        'db_import_on_deployment' => false,
+        'db_seed' => false,
         'ssl_required' => false,
         'wait_on_deploy' => false,
         'job_scheduler_required' => false,
@@ -296,6 +299,9 @@ function mockForgeServiceForSiteCreation(?string $directory): ForgeService
     $setting->deployKeyPrivate = null;
     $setting->nginxTemplate = null;
     $setting->siteIsolationRequired = false;
+    $setting->dbImportSql = null;
+    $setting->dbImportOnDeployment = false;
+    $setting->dbSeed = false;
     $service->setting = $setting;
     $service->site = null;
     $service->shouldReceive('usesOnForgeDomain')->andReturn(false)->byDefault();
