@@ -20,6 +20,7 @@ class ForgeSiteData
         public ?string $directory,
         public ?string $deploymentUrl,
         public ?string $phpVersion = null,
+        public ?string $url = null,
     ) {
         //
     }
@@ -48,6 +49,7 @@ class ForgeSiteData
             directory: $directory,
             deploymentUrl: $attributes['deployment_url'] ?? null,
             phpVersion: $attributes['php_version'] ?? null,
+            url: $attributes['url'] ?? null,
         );
     }
 

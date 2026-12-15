@@ -21,15 +21,14 @@ use App\Services\Forge\Pipeline\CreateQueueWorkers;
 use App\Services\Forge\Pipeline\CreateWebhook;
 use App\Services\Forge\Pipeline\DeploySite;
 use App\Services\Forge\Pipeline\EnableInertiaSupport;
-use App\Services\Forge\Pipeline\EnableQuickDeploy;
 use App\Services\Forge\Pipeline\EnsureJobScheduled;
 use App\Services\Forge\Pipeline\FindServer;
 use App\Services\Forge\Pipeline\FindSite;
 use App\Services\Forge\Pipeline\ImportDatabaseFromSql;
-use App\Services\Forge\Pipeline\InstallGitRepository;
 use App\Services\Forge\Pipeline\NginxTemplateSearchReplace;
 use App\Services\Forge\Pipeline\ObtainLetsEncryptCertification;
 use App\Services\Forge\Pipeline\OrCreateNewSite;
+use App\Services\Forge\Pipeline\PrepareDeployKey;
 use App\Services\Forge\Pipeline\PutCommentOnPullRequest;
 use App\Services\Forge\Pipeline\RunOptionalCommands;
 use App\Services\Forge\Pipeline\SeedDatabase;
@@ -53,12 +52,11 @@ class ProvisionCommand extends Command
             ->through([
                 FindServer::class,
                 FindSite::class,
+                PrepareDeployKey::class,
                 OrCreateNewSite::class,
                 NginxTemplateSearchReplace::class,
                 CreateDatabase::class,
-                InstallGitRepository::class,
                 ObtainLetsEncryptCertification::class,
-                EnableQuickDeploy::class,
                 UpdateEnvironmentVariables::class,
                 UpdateDeployScript::class,
                 ImportDatabaseFromSql::class,

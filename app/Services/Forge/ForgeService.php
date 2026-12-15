@@ -31,6 +31,21 @@ use RuntimeException;
 class ForgeService
 {
     /**
+     * Base domain of Forge's free, Cloudflare-proxied site domains.
+     */
+    public const ON_FORGE_DOMAIN = 'on-forge.com';
+
+    /**
+     * Maximum length of a single DNS label.
+     */
+    public const DNS_LABEL_MAX_LENGTH = 63;
+
+    /**
+     * Number of hex characters in the on-forge.com suffix ("<label>-<hash>").
+     */
+    public const ON_FORGE_SUFFIX_LENGTH = 6;
+
+    /**
      * The Forge server instance.
      */
     public ?ForgeServerData $server = null;
@@ -75,14 +90,70 @@ class ForgeService
         );
     }
 
+    /**
+     * Whether the site should use Forge's free on-forge.com domain.
+     * Enabled when FORGE_DOMAIN is empty or set to "on-forge.com".
+     */
+    public function usesOnForgeDomain(): bool
+    {
+        $domain = Str::lower(trim((string) $this->setting->domain));
+
+        return $domain === '' || $domain === self::ON_FORGE_DOMAIN;
+    }
+
+    /**
+     * The site's subdomain label: SUBDOMAIN_NAME or the formatted branch name.
+     */
+    public function getSubdomain(): string
+    {
+        return $this->setting->subdomainName ?? $this->getFormattedBranchName();
+    }
+
     public function getFormattedDomainName(): string
     {
-        $subdomain = $this->setting->subdomainName ?? $this->getFormattedBranchName();
-
         return GenerateDomainName::run(
-            $this->setting->domain,
-            $subdomain
+            $this->usesOnForgeDomain() ? self::ON_FORGE_DOMAIN : $this->setting->domain,
+            $this->getSubdomain()
         );
+    }
+
+    /**
+     * The "name" sent to Forge when creating the site. On-forge sites only
+     * accept the subdomain label, and always get the deterministic suffix
+     * ("<label>-<hash>"); custom sites take the full domain.
+     */
+    public function getSiteName(): string
+    {
+        return $this->usesOnForgeDomain()
+            ? $this->getSuffixedSubdomain()
+            : $this->getFormattedDomainName();
+    }
+
+    /**
+     * The on-forge.com label Harbor uses: always "<label>-<hash>".
+     *
+     * on-forge.com names are global across every Forge user, so a plain label such as
+     * "pr-42" may belong to someone else. <hash> is the first 6 hex characters of
+     * sha1("<server id>|<repository>|<label>"). Every input is stable between runs of
+     * the same preview, so provision re-runs and teardown always arrive at the same
+     * name (nothing random per run). The label is lowercased (Forge compares names
+     * case-insensitively) and the base is truncated so the whole label stays within
+     * the 63 character DNS limit.
+     */
+    public function getSuffixedSubdomain(): string
+    {
+        $label = Str::lower($this->getSubdomain());
+
+        $hash = substr(
+            sha1(implode('|', [$this->setting->server, $this->setting->repository ?? '', $label])),
+            0,
+            self::ON_FORGE_SUFFIX_LENGTH
+        );
+
+        $maxBaseLength = self::DNS_LABEL_MAX_LENGTH - self::ON_FORGE_SUFFIX_LENGTH - 1;
+        $base = rtrim(substr($label, 0, $maxBaseLength), '-');
+
+        return "{$base}-{$hash}";
     }
 
     public function getFormattedAliases(): array
@@ -91,8 +162,8 @@ class ForgeService
             return [];
         }
 
-        $subdomain = $this->setting->subdomainName ?? $this->getFormattedBranchName();
-        
+        $subdomain = $this->getSubdomain();
+
         return collect(explode(',', $this->setting->aliases))
             ->map(fn($alias) => GenerateDomainName::run(trim($alias), $subdomain))
             ->toArray();
@@ -122,6 +193,8 @@ class ForgeService
 
     public function getDeployKeyTitle(): string
     {
+        // Built from the plain label (not the suffixed on-forge name). FORGE_ALIASES
+        // also stay on the plain label: both live outside the global on-forge.com namespace.
         return sprintf('Preview deploy key %s', $this->getFormattedDomainName());
     }
 
@@ -148,15 +221,32 @@ class ForgeService
         return $this->site;
     }
 
+    /**
+     * Find the preview's site. In on-forge mode it matches the suffixed label
+     * ("<label>-<hash>") only, the same name create uses.
+     */
     public function findSite(string $serverId): ?ForgeSiteData
     {
         foreach ($this->client->listSites($serverId) as $site) {
-            if ($site->name === $this->getFormattedDomainName()) {
+            if ($this->siteMatches($site)) {
                 return $site;
             }
         }
 
         return null;
+    }
+
+    protected function siteMatches(ForgeSiteData $site): bool
+    {
+        if (! $this->usesOnForgeDomain()) {
+            return $site->name === $this->getFormattedDomainName();
+        }
+
+        $label = $this->getSuffixedSubdomain();
+
+        // Forge may report an on-forge site by its label or by its full host name.
+        return $site->name === $label
+            || (Str::startsWith($site->name, "{$label}.") && Str::endsWith($site->name, '.'.self::ON_FORGE_DOMAIN));
     }
 
     public function markSiteAsNewlyMade(): void
@@ -168,6 +258,19 @@ class ForgeService
     {
         if ($this->setting->environmentUrl) {
             return $this->setting->environmentUrl;
+        }
+
+        if ($this->usesOnForgeDomain()) {
+            // On-forge domains are served over HTTPS by Cloudflare.
+            if (filled($this->site->url)) {
+                return Str::replaceStart('http://', 'https://', $this->site->url);
+            }
+
+            $host = Str::contains($this->site->name, '.')
+                ? $this->site->name
+                : GenerateDomainName::run(self::ON_FORGE_DOMAIN, $this->site->name);
+
+            return 'https://'.$host;
         }
 
         return ($this->setting->sslRequired ? 'https://' : 'http://') . $this->site->name;
@@ -206,11 +309,6 @@ class ForgeService
         if ($waitOnDeploy) {
             $this->waitUntilDeployCompletes();
         }
-    }
-
-    public function enableQuickDeploy(): void
-    {
-        $this->client->enableQuickDeploy($this->setting->server, $this->site->id);
     }
 
     public function executeSiteCommand(string $command): void
