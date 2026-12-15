@@ -1,9 +1,11 @@
 <?php
 
-use App\Services\Forge\ForgeService;
 use App\Services\Forge\Api\ForgeClient;
+use App\Services\Forge\Data\ForgeDeploymentData;
 use App\Services\Forge\Data\ForgeSiteData;
+use App\Services\Forge\ForgeService;
 use App\Services\Forge\ForgeSetting;
+use Illuminate\Support\Sleep;
 
 test('it gets the site link using the environment URL when explicitly provided', function () {
 
@@ -92,4 +94,71 @@ test('it handles empty aliases string correctly', function () {
     expect($service->getFormattedAliases())
         ->toBeArray()
         ->toBe([]);
+});
+
+test('it waits for the deployment triggered after deploySite', function () {
+    Sleep::fake();
+
+    $setting = Mockery::mock(ForgeSetting::class);
+    $setting->server = '1';
+    $setting->timeoutSeconds = 60;
+
+    $client = Mockery::mock(ForgeClient::class);
+    $service = new ForgeService($setting, $client);
+    $service->site = new ForgeSiteData(
+        id: 2,
+        name: 'foo.test',
+        status: 'installed',
+        username: 'forge',
+        repository: null,
+        webDirectory: null,
+        rootDirectory: null,
+        directory: null,
+        deploymentUrl: null,
+    );
+
+    $old = new ForgeDeploymentData('10', 'finished', 'Installation');
+    $deploying = new ForgeDeploymentData('11', 'deploying', 'API');
+    $finished = new ForgeDeploymentData('11', 'finished', 'API');
+
+    $client->shouldReceive('listSiteDeployments')->once()->with('1', 2)->andReturn([$old]);
+    $client->shouldReceive('deploySite')->once()->with('1', 2);
+    $client->shouldReceive('listSiteDeployments')->twice()->with('1', 2)->andReturn([$old, $deploying], [$old, $finished]);
+
+    $service->deploySite(true);
+
+    Sleep::assertSequence([
+        Sleep::for(5)->seconds(),
+    ]);
+});
+
+test('it fails when the triggered deployment fails', function () {
+    Sleep::fake();
+
+    $setting = Mockery::mock(ForgeSetting::class);
+    $setting->server = '1';
+    $setting->timeoutSeconds = 60;
+
+    $client = Mockery::mock(ForgeClient::class);
+    $service = new ForgeService($setting, $client);
+    $service->site = new ForgeSiteData(
+        id: 2,
+        name: 'foo.test',
+        status: 'installed',
+        username: 'forge',
+        repository: null,
+        webDirectory: null,
+        rootDirectory: null,
+        directory: null,
+        deploymentUrl: null,
+    );
+
+    $failed = new ForgeDeploymentData('11', 'failed', 'API');
+
+    $client->shouldReceive('listSiteDeployments')->once()->andReturn([]);
+    $client->shouldReceive('deploySite')->once();
+    $client->shouldReceive('listSiteDeployments')->once()->andReturn([$failed]);
+
+    expect(fn () => $service->deploySite(true))
+        ->toThrow(RuntimeException::class, 'Site deployment failed with status [failed].');
 });

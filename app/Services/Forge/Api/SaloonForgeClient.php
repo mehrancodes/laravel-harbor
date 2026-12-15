@@ -12,6 +12,7 @@ use App\Services\Forge\Api\Support\JsonApiData;
 use App\Services\Forge\Data\ForgeDaemonData;
 use App\Services\Forge\Data\ForgeDatabaseData;
 use App\Services\Forge\Data\ForgeDatabaseUserData;
+use App\Services\Forge\Data\ForgeDeploymentData;
 use App\Services\Forge\Data\ForgeDomainData;
 use App\Services\Forge\Data\ForgeJobData;
 use App\Services\Forge\Data\ForgeServerData;
@@ -115,6 +116,13 @@ class SaloonForgeClient implements ForgeClient
     public function deploySite(string|int $serverId, string|int $siteId): void
     {
         $this->sendRequest(Method::POST, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/deployments"));
+    }
+
+    public function listSiteDeployments(string|int $serverId, string|int $siteId): array
+    {
+        $resources = $this->paginate($this->endpoint("/servers/{$serverId}/sites/{$siteId}/deployments"));
+
+        return array_map(static fn (array $resource) => ForgeDeploymentData::fromResource($resource), $resources);
     }
 
     public function runSiteCommand(string|int $serverId, string|int $siteId, string $command): ForgeSiteCommandData

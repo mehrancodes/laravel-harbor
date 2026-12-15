@@ -7,6 +7,7 @@ namespace App\Services\Forge\Api;
 use App\Services\Forge\Data\ForgeDaemonData;
 use App\Services\Forge\Data\ForgeDatabaseData;
 use App\Services\Forge\Data\ForgeDatabaseUserData;
+use App\Services\Forge\Data\ForgeDeploymentData;
 use App\Services\Forge\Data\ForgeDomainData;
 use App\Services\Forge\Data\ForgeJobData;
 use App\Services\Forge\Data\ForgeServerData;
@@ -41,6 +42,11 @@ interface ForgeClient
     public function updateSiteDeploymentScript(string|int $serverId, string|int $siteId, string $content, ?bool $autoSource = null): void;
 
     public function deploySite(string|int $serverId, string|int $siteId): void;
+
+    /**
+     * @return array<int, ForgeDeploymentData>
+     */
+    public function listSiteDeployments(string|int $serverId, string|int $siteId): array;
 
     public function runSiteCommand(string|int $serverId, string|int $siteId, string $command): ForgeSiteCommandData;
 

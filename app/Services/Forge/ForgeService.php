@@ -20,11 +20,13 @@ use App\Services\Forge\Api\ForgeClient;
 use App\Services\Forge\Data\ForgeDaemonData;
 use App\Services\Forge\Data\ForgeDatabaseData;
 use App\Services\Forge\Data\ForgeDatabaseUserData;
+use App\Services\Forge\Data\ForgeDeploymentData;
 use App\Services\Forge\Data\ForgeDomainData;
 use App\Services\Forge\Data\ForgeJobData;
 use App\Services\Forge\Data\ForgeServerData;
 use App\Services\Forge\Data\ForgeSiteCommandData;
 use App\Services\Forge\Data\ForgeSiteData;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -165,13 +167,13 @@ class ForgeService
         $subdomain = $this->getSubdomain();
 
         return collect(explode(',', $this->setting->aliases))
-            ->map(fn($alias) => GenerateDomainName::run(trim($alias), $subdomain))
+            ->map(fn ($alias) => GenerateDomainName::run(trim($alias), $subdomain))
             ->toArray();
     }
 
     public function getSiteIsolationUsername(): string
     {
-        if (!empty($this->setting->siteIsolationUsername)) {
+        if (! empty($this->setting->siteIsolationUsername)) {
             return $this->setting->siteIsolationUsername;
         }
 
@@ -273,7 +275,7 @@ class ForgeService
             return 'https://'.$host;
         }
 
-        return ($this->setting->sslRequired ? 'https://' : 'http://') . $this->site->name;
+        return ($this->setting->sslRequired ? 'https://' : 'http://').$this->site->name;
     }
 
     public function siteDirectory(): string
@@ -304,10 +306,19 @@ class ForgeService
 
     public function deploySite(bool $waitOnDeploy = false): void
     {
+        $existingDeploymentIds = [];
+
+        if ($waitOnDeploy) {
+            $existingDeploymentIds = array_map(
+                static fn (ForgeDeploymentData $deployment) => (string) $deployment->id,
+                $this->client->listSiteDeployments($this->setting->server, $this->site->id)
+            );
+        }
+
         $this->client->deploySite($this->setting->server, $this->site->id);
 
         if ($waitOnDeploy) {
-            $this->waitUntilDeployCompletes();
+            $this->waitUntilDeployCompletes($existingDeploymentIds);
         }
     }
 
@@ -454,26 +465,38 @@ class ForgeService
         }
     }
 
-    protected function waitUntilDeployCompletes(): void
+    protected function waitUntilDeployCompletes(array $existingDeploymentIds = []): void
     {
         $startedAt = time();
         $timeoutAt = $startedAt + (int) $this->setting->timeoutSeconds;
-        $readyStates = ['deployed', 'installed', 'never-deployed'];
-        $failedStates = ['failed', 'removing', 'uninstalling'];
+        $successStates = ['finished', 'success', 'succeeded', 'deployed', 'installed', 'completed'];
+        $failedStates = ['failed', 'error', 'cancelled'];
 
         while (time() <= $timeoutAt) {
-            $latestSite = $this->client->getSite($this->setting->server, $this->site->id);
-            $this->setSite($latestSite);
+            $newDeployments = array_values(array_filter(
+                $this->client->listSiteDeployments($this->setting->server, $this->site->id),
+                static fn (ForgeDeploymentData $deployment) => ! in_array((string) $deployment->id, $existingDeploymentIds, true)
+            ));
 
-            if (in_array($latestSite->status, $readyStates, true)) {
-                return;
+            if ($newDeployments !== []) {
+                usort(
+                    $newDeployments,
+                    static fn (ForgeDeploymentData $a, ForgeDeploymentData $b) => (int) $a->id <=> (int) $b->id
+                );
+
+                $latestDeployment = end($newDeployments);
+                $status = strtolower((string) $latestDeployment->status);
+
+                if (in_array($status, $successStates, true)) {
+                    return;
+                }
+
+                if (in_array($status, $failedStates, true)) {
+                    throw new RuntimeException("Site deployment failed with status [{$latestDeployment->status}].");
+                }
             }
 
-            if (in_array($latestSite->status, $failedStates, true)) {
-                throw new RuntimeException("Site deployment failed with status [{$latestSite->status}].");
-            }
-
-            sleep(5);
+            Sleep::for(5)->seconds();
         }
 
         throw new RuntimeException('Timed out while waiting for site deployment to complete.');
