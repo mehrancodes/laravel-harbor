@@ -44,6 +44,11 @@ interface ForgeClient
 
     public function runSiteCommand(string|int $serverId, string|int $siteId, string $command): ForgeSiteCommandData;
 
+    /**
+     * @return array<int, ForgeSiteCommandData>
+     */
+    public function listSiteCommands(string|int $serverId, string|int $siteId): array;
+
     public function getSiteCommand(string|int $serverId, string|int $siteId, string|int $commandId): ForgeSiteCommandData;
 
     public function getSiteCommandOutput(string|int $serverId, string|int $siteId, string|int $commandId): string;

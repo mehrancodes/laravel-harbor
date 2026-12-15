@@ -17,6 +17,8 @@ use App\Services\Forge\Data\ForgeJobData;
 use App\Services\Forge\Data\ForgeServerData;
 use App\Services\Forge\Data\ForgeSiteCommandData;
 use App\Services\Forge\Data\ForgeSiteData;
+use Illuminate\Support\Sleep;
+use RuntimeException;
 use Saloon\Enums\Method;
 
 class SaloonForgeClient implements ForgeClient
@@ -121,7 +123,41 @@ class SaloonForgeClient implements ForgeClient
             'command' => $command,
         ]);
 
-        return ForgeSiteCommandData::fromResource(JsonApiData::data($payload), $serverId, $siteId);
+        // Forge currently responds 202 with an empty body. Keep support for a
+        // JSON:API response in case that changes, otherwise resolve the queued
+        // command from the site command history.
+        $resource = $payload['data'] ?? null;
+
+        if (is_array($resource) && isset($resource['id'])) {
+            return ForgeSiteCommandData::fromResource($resource, $serverId, $siteId);
+        }
+
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $matches = array_values(array_filter(
+                $this->listSiteCommands($serverId, $siteId),
+                static fn (ForgeSiteCommandData $siteCommand) => trim($siteCommand->command) === trim($command)
+            ));
+
+            if ($matches !== []) {
+                usort($matches, static fn (ForgeSiteCommandData $a, ForgeSiteCommandData $b) => (int) $a->id <=> (int) $b->id);
+
+                return end($matches);
+            }
+
+            Sleep::for(1)->seconds();
+        }
+
+        throw new RuntimeException('Forge did not return the queued site command.');
+    }
+
+    public function listSiteCommands(string|int $serverId, string|int $siteId): array
+    {
+        $resources = $this->paginate($this->endpoint("/servers/{$serverId}/sites/{$siteId}/commands"));
+
+        return array_map(
+            static fn (array $resource) => ForgeSiteCommandData::fromResource($resource, $serverId, $siteId),
+            $resources
+        );
     }
 
     public function getSiteCommand(string|int $serverId, string|int $siteId, string|int $commandId): ForgeSiteCommandData
@@ -135,7 +171,7 @@ class SaloonForgeClient implements ForgeClient
     {
         $payload = $this->sendRequest(Method::GET, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/commands/{$commandId}/output"));
 
-        $data = JsonApiData::data($payload);
+        $data = $payload['data'] ?? null;
 
         if (is_string($data)) {
             return $data;

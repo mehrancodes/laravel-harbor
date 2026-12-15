@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Commands;
 
+use App\Services\Forge\Exceptions\ProvisioningException;
 use App\Services\Forge\ForgeService;
 use App\Services\Forge\Pipeline\AnnounceSiteOnSlack;
 use App\Services\Forge\Pipeline\CreateDaemons;
@@ -46,34 +47,42 @@ class ProvisionCommand extends Command
 
     protected $description = 'Deploys the preview environment on a new site.';
 
-    public function handle(ForgeService $service): void
+    public function handle(ForgeService $service): int
     {
-        Pipeline::send($service)
-            ->through([
-                FindServer::class,
-                FindSite::class,
-                PrepareDeployKey::class,
-                OrCreateNewSite::class,
-                NginxTemplateSearchReplace::class,
-                CreateDatabase::class,
-                ObtainLetsEncryptCertification::class,
-                UpdateEnvironmentVariables::class,
-                UpdateDeployScript::class,
-                ImportDatabaseFromSql::class,
-                DeploySite::class,
-                SeedDatabase::class,
-                CreateWebhook::class,
-                RunOptionalCommands::class,
-                EnsureJobScheduled::class,
-                CreateDaemons::class,
-                CreateQueueWorkers::class,
-                PutCommentOnPullRequest::class,
-                AnnounceSiteOnSlack::class,
-                EnableInertiaSupport::class,
-            ])
-            ->then(function () use ($service) {
-                $this->success('Provisioning complete! Your environment is now set up and ready to use.');
-                $this->success('Site Link: '.$service->getSiteLink());
-            });
+        try {
+            Pipeline::send($service)
+                ->through([
+                    FindServer::class,
+                    FindSite::class,
+                    PrepareDeployKey::class,
+                    OrCreateNewSite::class,
+                    NginxTemplateSearchReplace::class,
+                    CreateDatabase::class,
+                    ObtainLetsEncryptCertification::class,
+                    UpdateEnvironmentVariables::class,
+                    UpdateDeployScript::class,
+                    ImportDatabaseFromSql::class,
+                    DeploySite::class,
+                    SeedDatabase::class,
+                    CreateWebhook::class,
+                    RunOptionalCommands::class,
+                    EnsureJobScheduled::class,
+                    CreateDaemons::class,
+                    CreateQueueWorkers::class,
+                    PutCommentOnPullRequest::class,
+                    AnnounceSiteOnSlack::class,
+                    EnableInertiaSupport::class,
+                ])
+                ->then(function () use ($service) {
+                    $this->success('Provisioning complete! Your environment is now set up and ready to use.');
+                    $this->success('Site Link: '.$service->getSiteLink());
+                });
+
+            return self::SUCCESS;
+        } catch (ProvisioningException $e) {
+            $this->failCommand($e->getMessage());
+
+            return self::FAILURE;
+        }
     }
 }
