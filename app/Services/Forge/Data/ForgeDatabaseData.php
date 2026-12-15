@@ -11,6 +11,7 @@ class ForgeDatabaseData
     public function __construct(
         public int|string $id,
         public string $name,
+        public ?string $status = null,
     ) {
         //
     }
@@ -22,6 +23,7 @@ class ForgeDatabaseData
         return new self(
             id: JsonApiData::id($resource),
             name: (string) ($attributes['name'] ?? ''),
+            status: $attributes['status'] ?? null,
         );
     }
 }

@@ -1,6 +1,8 @@
 <?php
 
 use App\Services\Forge\Api\ForgeClient;
+use App\Services\Forge\Data\ForgeDatabaseData;
+use App\Services\Forge\Data\ForgeDatabaseUserData;
 use App\Services\Forge\Data\ForgeDeploymentData;
 use App\Services\Forge\Data\ForgeSiteData;
 use App\Services\Forge\ForgeService;
@@ -161,4 +163,39 @@ test('it fails when the triggered deployment fails', function () {
 
     expect(fn () => $service->deploySite(true))
         ->toThrow(RuntimeException::class, 'Site deployment failed with status [failed].');
+});
+
+test('it waits for the created database and user to become ready', function () {
+    Sleep::fake();
+
+    $setting = Mockery::mock(ForgeSetting::class);
+    $setting->server = '1';
+    $setting->timeoutSeconds = 60;
+
+    $client = Mockery::mock(ForgeClient::class);
+    $service = new ForgeService($setting, $client);
+
+    $client->shouldReceive('createDatabase')->once()->with('1', [
+        'name' => 'pr162_test',
+        'user' => 'pr162_test',
+        'password' => 'secret',
+    ]);
+    $client->shouldReceive('listDatabases')->twice()->with('1')->andReturn(
+        [new ForgeDatabaseData('1', 'pr162_test', 'installing')],
+        [new ForgeDatabaseData('1', 'pr162_test', 'installed')]
+    );
+    $client->shouldReceive('listDatabaseUsers')->twice()->with('1')->andReturn(
+        [new ForgeDatabaseUserData('2', 'pr162_test', [], 'installing')],
+        [new ForgeDatabaseUserData('2', 'pr162_test', [], 'installed')]
+    );
+
+    $service->createDatabase([
+        'name' => 'pr162_test',
+        'user' => 'pr162_test',
+        'password' => 'secret',
+    ]);
+
+    Sleep::assertSequence([
+        Sleep::for(2)->seconds(),
+    ]);
 });

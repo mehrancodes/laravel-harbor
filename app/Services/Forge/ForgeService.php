@@ -412,6 +412,34 @@ class ForgeService
     public function createDatabase(array $payload): void
     {
         $this->client->createDatabase($this->setting->server, $payload);
+
+        if (isset($payload['name'])) {
+            $this->waitForDatabaseAvailability($payload['name']);
+        }
+    }
+
+    protected function waitForDatabaseAvailability(string $databaseName): void
+    {
+        $timeoutAt = time() + (int) $this->setting->timeoutSeconds;
+        $readyStates = ['installed', 'active', 'ready'];
+
+        while (time() <= $timeoutAt) {
+            $schema = collect($this->client->listDatabases($this->setting->server))
+                ->firstWhere('name', $databaseName);
+            $user = collect($this->client->listDatabaseUsers($this->setting->server))
+                ->firstWhere('name', $databaseName);
+
+            $schemaReady = $schema && in_array(strtolower((string) ($schema->status ?? 'installed')), $readyStates, true);
+            $userReady = $user && in_array(strtolower((string) ($user->status ?? 'installed')), $readyStates, true);
+
+            if ($schemaReady && $userReady) {
+                return;
+            }
+
+            Sleep::for(2)->seconds();
+        }
+
+        throw new RuntimeException("Timed out while waiting for database [{$databaseName}] to be created.");
     }
 
     public function deleteDatabase(string|int $databaseId): void

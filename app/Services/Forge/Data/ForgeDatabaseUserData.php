@@ -12,6 +12,7 @@ class ForgeDatabaseUserData
         public int|string $id,
         public string $name,
         public array $databaseIds = [],
+        public ?string $status = null,
     ) {
         //
     }
@@ -24,6 +25,7 @@ class ForgeDatabaseUserData
             id: JsonApiData::id($resource),
             name: (string) ($attributes['name'] ?? ''),
             databaseIds: JsonApiData::relationshipIds($resource, 'databases'),
+            status: $attributes['status'] ?? null,
         );
     }
 }
