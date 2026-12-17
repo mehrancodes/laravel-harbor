@@ -18,7 +18,6 @@ use App\Rules\DBSeed;
 use App\Services\Forge\Exceptions\ValidationException;
 use App\Traits\Outputifier;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Fluent;
 use Illuminate\Support\Str;
 
 class ForgeSetting
@@ -41,9 +40,10 @@ class ForgeSetting
     public string $server;
 
     /**
-     * Website's domain name.
+     * Website's domain name. Leave empty (or set to "on-forge.com")
+     * to use Forge's free on-forge.com domain.
      */
-    public string $domain;
+    public ?string $domain = null;
 
     /**
      * Website's aliases.
@@ -59,6 +59,16 @@ class ForgeSetting
      * Git repository URL or name.
      */
     public string $repository;
+
+    /**
+     * The git API provider (e.g., github, gitlab).
+     */
+    public ?string $gitApiProvider;
+
+    /**
+     * Override Git API base URL.
+     */
+    public ?string $gitApiUrl;
 
     /**
      * The git repository URL to be used with "custom" service provider
@@ -84,6 +94,8 @@ class ForgeSetting
      * The directory to deploy the site to.
      */
     public ?string $directory = null;
+
+    public ?string $rootDirectory = null;
 
     /**
      * Pattern for subdomains.
@@ -158,17 +170,17 @@ class ForgeSetting
     /**
      * Flag / seeder class to seed the database after first provision.
      */
-    public bool|string $dbSeed;
+    public bool|string $dbSeed = false;
 
     /**
      * Path of a SQL file on the server to import into the database.
      */
-    public ?string $dbImportSql;
+    public ?string $dbImportSql = null;
 
     /**
      * Flag to import the SQL file on every deployment, not only first provision.
      */
-    public bool $dbImportOnDeployment;
+    public bool $dbImportOnDeployment = false;
 
     /**
      * Flag to auto-source environment variables in deployment.
@@ -236,9 +248,19 @@ class ForgeSetting
     public bool $inertiaSsrEnabled;
 
     /**
-     * Enable github deploy key creation
+     * Enable deploy key creation and registration on the Git provider.
      */
-    public bool $githubCreateDeployKey;
+    public bool $deployKey;
+
+    /**
+     * Optional manually provided public deploy key.
+     */
+    public ?string $deployKeyPublic;
+
+    /**
+     * Optional manually provided private deploy key.
+     */
+    public ?string $deployKeyPrivate;
 
     /**
      * The webhook URL to be added to the Forge site
@@ -262,6 +284,15 @@ class ForgeSetting
 
     private function init(array $configurations): void
     {
+        if (array_key_exists('db_seed', $configurations)) {
+            $configurations['db_seed'] = self::normalizeDbSeed($configurations['db_seed']);
+        }
+
+        // Warn only when the deprecated env var is explicitly set and the new one is not.
+        if (getenv('FORGE_GITHUB_DEPLOY_KEY') !== false && getenv('FORGE_DEPLOY_KEY') === false) {
+            $this->warning('---> FORGE_GITHUB_DEPLOY_KEY is deprecated. Please switch to FORGE_DEPLOY_KEY.');
+        }
+
         $validator = $this->validate($configurations);
 
         if ($validator->fails()) {
@@ -276,21 +307,50 @@ class ForgeSetting
         }
     }
 
+    /**
+     * Env values arrive as strings: "false" and "0" must not seed, and "1" must not become a seeder class.
+     */
+    public static function normalizeDbSeed(mixed $value): bool|string
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        if (is_int($value)) {
+            return $value !== 0;
+        }
+
+        $value = trim((string) $value);
+
+        if (in_array(strtolower($value), ['', '0', 'false', 'no', 'off', 'null'], true)) {
+            return false;
+        }
+
+        if (in_array(strtolower($value), ['1', 'true', 'yes', 'on'], true)) {
+            return true;
+        }
+
+        return $value;
+    }
+
     protected function validate(array $configurations): \Illuminate\Validation\Validator
     {
         return Validator::make($configurations, [
             'token' => ['required'],
             'organization' => ['required', 'string'],
             'server' => ['required'],
-            'domain' => ['required'],
+            'domain' => ['nullable', 'string'],
             'aliases' => ['nullable', 'string'],
-            'git_provider' => ['required'],
+            'git_provider' => ['required', 'in:github,gitlab,gitlab-custom,bitbucket,custom'],
+            'git_api_provider' => ['nullable', 'in:github,gitlab,gitlab-custom'],
+            'git_api_url' => ['nullable', 'url'],
             'repository' => ['required'],
             'repository_url' => ['nullable', 'string', 'required_if:git_provider,custom'],
             'branch' => ['required', new BranchNameRegex],
             'project_type' => ['string'],
             'php_version' => ['nullable', 'string'],
             'directory' => ['nullable', 'string'],
+            'root_directory' => ['nullable', 'string', 'regex:/^\S+$/'],
             'subdomain_pattern' => ['nullable', 'string'],
             'command' => ['nullable', 'string'],
             'nginx_template' => ['nullable', 'int'],
@@ -319,13 +379,13 @@ class ForgeSetting
             'slack_bot_user_oauth_token' => ['exclude_if:slack_announcement_enabled,false', 'required', 'string'],
             'slack_channel' => ['exclude_if:slack_announcement_enabled,false', 'required', 'string'],
             'inertia_ssr_enabled' => ['required', 'boolean'],
-            'github_create_deploy_key' => ['required', 'boolean'],
+            'deploy_key' => ['required', 'boolean'],
+            'deploy_key_public' => ['nullable', 'string', 'required_with:deploy_key_private'],
+            'deploy_key_private' => ['nullable', 'string', 'required_with:deploy_key_public'],
             'queue_workers' => ['nullable', 'string'],
             'daemons' => ['nullable', 'string'],
         ], [
             'organization.required' => 'Forge Organization ID is required for Harbor v2. Please add it to your Harbor workflow configuration, or use Harbor v1. See: http://laravel-harbor.com/docs/upgrade-to-v2',
-        ])->sometimes('git_provider', 'in:custom', function (Fluent $input) {
-            return $input->github_create_deploy_key === true;
-        });
+        ]);
     }
 }

@@ -19,6 +19,7 @@ test('it gets the site link using HTTPS when SSL is required', function () {
 
     $setting = Mockery::mock(ForgeSetting::class);
     $setting->environmentUrl = null;
+    $setting->domain = 'foo.bar';
     $setting->sslRequired = true;
 
     $service = new ForgeService($setting, Mockery::mock(ForgeClient::class));
@@ -43,6 +44,7 @@ test('it gets the site link using HTTP when SSL is not required', function () {
 
     $setting = Mockery::mock(ForgeSetting::class);
     $setting->environmentUrl = null;
+    $setting->domain = 'foo.bar';
     $setting->sslRequired = false;
 
     $service = new ForgeService($setting, Mockery::mock(ForgeClient::class));

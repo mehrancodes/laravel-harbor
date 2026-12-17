@@ -9,8 +9,12 @@ class DBSeed implements ValidationRule
 {
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        if (! is_string($value) && ! is_bool($value)) {
-            $fail('The DB seed value must be a string or boolean.');
+        if (is_bool($value)) {
+            return;
+        }
+
+        if (! is_string($value) || ! preg_match('/^[A-Za-z_][A-Za-z0-9_\x5C]*$/', $value)) {
+            $fail('The DB seed value must be true, false, or a seeder class name.');
         }
     }
 }

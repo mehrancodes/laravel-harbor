@@ -42,10 +42,6 @@ interface ForgeClient
 
     public function deploySite(string|int $serverId, string|int $siteId): void;
 
-    public function enableQuickDeploy(string|int $serverId, string|int $siteId): void;
-
-    public function disableQuickDeploy(string|int $serverId, string|int $siteId): void;
-
     public function runSiteCommand(string|int $serverId, string|int $siteId, string $command): ForgeSiteCommandData;
 
     public function getSiteCommand(string|int $serverId, string|int $siteId, string|int $commandId): ForgeSiteCommandData;
