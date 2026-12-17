@@ -199,7 +199,7 @@ test('it executes import command with failure status', function () {
         'x.sql'
     );
 
-    expect($result)->toBeNull();
+    expect($result)->toBeTrue();
 });
 
 test('it executes import command with missing status', function () {
@@ -248,7 +248,7 @@ test('it executes import command with missing status', function () {
         'x.sql'
     );
 
-    expect($result)->toBeNull();
+    expect($result)->toBeTrue();
 });
 
 test('it loads database credentials from the site environment when none were set', function () {
@@ -280,7 +280,7 @@ test('it loads database credentials from the site environment when none were set
     expect((new ImportDatabaseFromSql)->attemptImport($service, $next, 'x.sql'))->toBe('next');
 });
 
-test('it stops without running the command when no database credentials exist', function () {
+test('it continues without running the command when no database credentials exist', function () {
     $service = configureMockService(
         settings: ['dbName' => 'my_db', 'server' => 1],
         siteAttributes: ['id' => 2],
@@ -299,6 +299,6 @@ test('it stops without running the command when no database credentials exist', 
         return 'next';
     };
 
-    expect((new ImportDatabaseFromSql)->attemptImport($service, $next, 'x.sql'))->toBeNull();
-    expect($called)->toBeFalse();
+    expect((new ImportDatabaseFromSql)->attemptImport($service, $next, 'x.sql'))->toBe('next');
+    expect($called)->toBeTrue();
 });

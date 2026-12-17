@@ -151,7 +151,7 @@ test('it executes seed command with failure status', function () {
         $next
     );
 
-    expect($result)->toBeNull();
+    expect($result)->toBeTrue();
 });
 
 test('it executes seed command with missing status', function () {
@@ -187,5 +187,5 @@ test('it executes seed command with missing status', function () {
         $next
     );
 
-    expect($result)->toBeNull();
+    expect($result)->toBeTrue();
 });

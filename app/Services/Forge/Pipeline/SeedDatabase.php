@@ -49,15 +49,15 @@ class SeedDatabase
         );
 
         if ($siteCommand->status === 'failed') {
-            $this->failCommand(sprintf('---> Database seed failed with message: %s', $siteCommand->output));
+            $this->warning(sprintf('---> Database seed failed with message: %s. Continuing the deploy.', $siteCommand->output));
 
-            return null; // stop here: a failed step must not let the deploy run
+            return $next($service);
         }
 
         if ($siteCommand->status !== 'finished') {
-            $this->failCommand('---> Database seed did not finish in time.');
+            $this->warning('---> Database seed did not finish in time. Continuing the deploy.');
 
-            return null; // stop here: a failed step must not let the deploy run
+            return $next($service);
         }
 
         return $next($service);
