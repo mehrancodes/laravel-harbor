@@ -81,7 +81,9 @@ class ImportDatabaseFromSql
             default => "cat {$file}",
         };
 
+        // Without pipefail a missing or corrupt dump goes unnoticed: the database client gets no input and exits 0.
         return implode(' ', [
+            'set -o pipefail;',
             $extract,
             '|',
             $this->buildDatabaseConnection($service),

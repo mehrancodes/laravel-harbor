@@ -74,7 +74,7 @@ class SeedDatabase
         }
 
         return trim(sprintf(
-            '%s artisan db:seed %s',
+            '%s artisan db:seed --force %s',
             self::phpExecutable($service->site->phpVersion ?? $service->setting->phpVersion ?? 'php'),
             $seeder
         ));

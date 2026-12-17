@@ -43,7 +43,7 @@ test('it generates seed command without phpVersion', function () {
     $pipe = new SeedDatabase;
 
     expect($pipe->buildImportCommandContent($service))
-        ->toBe('php artisan db:seed');
+        ->toBe('php artisan db:seed --force');
 });
 
 test('it generates seed command with phpVersion', function () {
@@ -60,7 +60,7 @@ test('it generates seed command with phpVersion', function () {
     $pipe = new SeedDatabase;
 
     expect($pipe->buildImportCommandContent($service))
-        ->toBe('php8.1 artisan db:seed');
+        ->toBe('php8.1 artisan db:seed --force');
 });
 
 test('it generates seed command with custom seeder', function () {
@@ -72,7 +72,7 @@ test('it generates seed command with custom seeder', function () {
     $pipe = new SeedDatabase;
 
     expect($pipe->buildImportCommandContent($service))
-        ->toBe('php artisan db:seed --class=FooSeeder');
+        ->toBe('php artisan db:seed --force --class=FooSeeder');
 });
 
 test('it executes seed command with finished response', function () {
@@ -91,14 +91,14 @@ test('it executes seed command with finished response', function () {
         id: 10,
         serverId: 1,
         siteId: 2,
-        command: 'php artisan db:seed',
+        command: 'php artisan db:seed --force',
         status: 'finished',
         output: '',
         exitCode: 0,
     );
 
     $service->client->shouldReceive('runSiteCommand')
-        ->with(1, 2, 'php artisan db:seed')
+        ->with(1, 2, 'php artisan db:seed --force')
         ->once()
         ->andReturn($siteCommand);
 
@@ -128,7 +128,7 @@ test('it executes seed command with failure status', function () {
         id: 10,
         serverId: 1,
         siteId: 1,
-        command: 'php artisan db:seed',
+        command: 'php artisan db:seed --force',
         status: 'failed',
         output: 'oops',
         exitCode: 1,
@@ -164,7 +164,7 @@ test('it executes seed command with missing status', function () {
         id: 10,
         serverId: 1,
         siteId: 1,
-        command: 'php artisan db:seed',
+        command: 'php artisan db:seed --force',
         status: null,
         output: null,
         exitCode: null,

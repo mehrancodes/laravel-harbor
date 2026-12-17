@@ -88,17 +88,17 @@ test('it generates import command', function (string $databaseType, string $file
     expect($pipe->buildImportCommandContent($service, '/path/to/'.$file))
         ->toBe($expected);
 })->with([
-    'mysql with .gz extension' => ['mysql', 'db.sql.gz', 'gunzip < /path/to/db.sql.gz | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
-    'mysql with .zip extension' => ['mysql', 'db.sql.zip', 'unzip -p /path/to/db.sql.zip | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
-    'mysql with .sql extension' => ['mysql', 'db.sql', 'cat /path/to/db.sql | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
+    'mysql with .gz extension' => ['mysql', 'db.sql.gz', 'set -o pipefail; gunzip < /path/to/db.sql.gz | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
+    'mysql with .zip extension' => ['mysql', 'db.sql.zip', 'set -o pipefail; unzip -p /path/to/db.sql.zip | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
+    'mysql with .sql extension' => ['mysql', 'db.sql', 'set -o pipefail; cat /path/to/db.sql | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
 
-    'mariadb with .gz extension' => ['mariadb', 'db.sql.gz', 'gunzip < /path/to/db.sql.gz | mariadb -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
-    'mariadb with .zip extension' => ['mariadb', 'db.sql.zip', 'unzip -p /path/to/db.sql.zip | mariadb -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
-    'mariadb with .sql extension' => ['mariadb', 'db.sql', 'cat /path/to/db.sql | mariadb -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
+    'mariadb with .gz extension' => ['mariadb', 'db.sql.gz', 'set -o pipefail; gunzip < /path/to/db.sql.gz | mariadb -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
+    'mariadb with .zip extension' => ['mariadb', 'db.sql.zip', 'set -o pipefail; unzip -p /path/to/db.sql.zip | mariadb -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
+    'mariadb with .sql extension' => ['mariadb', 'db.sql', 'set -o pipefail; cat /path/to/db.sql | mariadb -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
 
-    'postgres with .gz extension' => ['postgres', 'db.sql.gz', 'gunzip < /path/to/db.sql.gz | psql postgres://foo:bar@1.2.3.4:1234/my_db'],
-    'postgres with .zip extension' => ['postgres', 'db.sql.zip', 'unzip -p /path/to/db.sql.zip | psql postgres://foo:bar@1.2.3.4:1234/my_db'],
-    'postgres with .sql extension' => ['postgres', 'db.sql', 'cat /path/to/db.sql | psql postgres://foo:bar@1.2.3.4:1234/my_db'],
+    'postgres with .gz extension' => ['postgres', 'db.sql.gz', 'set -o pipefail; gunzip < /path/to/db.sql.gz | psql postgres://foo:bar@1.2.3.4:1234/my_db'],
+    'postgres with .zip extension' => ['postgres', 'db.sql.zip', 'set -o pipefail; unzip -p /path/to/db.sql.zip | psql postgres://foo:bar@1.2.3.4:1234/my_db'],
+    'postgres with .sql extension' => ['postgres', 'db.sql', 'set -o pipefail; cat /path/to/db.sql | psql postgres://foo:bar@1.2.3.4:1234/my_db'],
 ]);
 
 test('it executes import command with finished response', function () {
@@ -125,14 +125,14 @@ test('it executes import command with finished response', function () {
         id: 10,
         serverId: 1,
         siteId: 2,
-        command: 'cat x.sql | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db',
+        command: 'set -o pipefail; cat x.sql | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db',
         status: 'finished',
         output: '',
         exitCode: 0,
     );
 
     $service->client->shouldReceive('runSiteCommand')
-        ->with(1, 2, 'cat x.sql | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db')
+        ->with(1, 2, 'set -o pipefail; cat x.sql | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db')
         ->once()
         ->andReturn($siteCommand);
 
