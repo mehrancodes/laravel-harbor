@@ -38,6 +38,16 @@ class ImportDatabaseFromSql
     {
         $this->information(sprintf('Importing database from %s.', $file));
 
+        if (empty($service->database['DB_USERNAME']) || empty($service->database['DB_PASSWORD'])) {
+            $service->setDatabase($service->databaseFromSiteEnvironment());
+        }
+
+        if (empty($service->database['DB_USERNAME']) || empty($service->database['DB_PASSWORD'])) {
+            $this->failCommand('---> Database import needs DB_USERNAME and DB_PASSWORD, but none were found.');
+
+            return null; // stop here: a failed step must not let the deploy run
+        }
+
         $content = $this->buildImportCommandContent($service, $file);
 
         $siteCommand = $service->waitForSiteCommand(
@@ -51,13 +61,13 @@ class ImportDatabaseFromSql
         if ($siteCommand->status === 'failed') {
             $this->failCommand(sprintf('---> Database import failed with message: %s', $siteCommand->output));
 
-            return $next;
+            return null; // stop here: a failed step must not let the deploy run
         }
 
         if ($siteCommand->status !== 'finished') {
             $this->failCommand('---> Database import did not finish in time.');
 
-            return $next;
+            return null; // stop here: a failed step must not let the deploy run
         }
 
         return $next($service);

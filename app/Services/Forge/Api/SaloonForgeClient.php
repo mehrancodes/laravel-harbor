@@ -115,16 +115,6 @@ class SaloonForgeClient implements ForgeClient
         $this->sendRequest(Method::POST, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/deployments"));
     }
 
-    public function enableQuickDeploy(string|int $serverId, string|int $siteId): void
-    {
-        $this->sendRequest(Method::POST, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/deployments/push-to-deploy"));
-    }
-
-    public function disableQuickDeploy(string|int $serverId, string|int $siteId): void
-    {
-        $this->sendRequest(Method::DELETE, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/deployments/push-to-deploy"));
-    }
-
     public function runSiteCommand(string|int $serverId, string|int $siteId, string $command): ForgeSiteCommandData
     {
         $payload = $this->sendRequest(Method::POST, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/commands"), [

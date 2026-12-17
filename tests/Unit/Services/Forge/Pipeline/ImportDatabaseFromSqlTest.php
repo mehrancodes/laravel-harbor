@@ -199,7 +199,7 @@ test('it executes import command with failure status', function () {
         'x.sql'
     );
 
-    expect($result)->toBe($next);
+    expect($result)->toBeNull();
 });
 
 test('it executes import command with missing status', function () {
@@ -248,5 +248,57 @@ test('it executes import command with missing status', function () {
         'x.sql'
     );
 
-    expect($result)->toBe($next);
+    expect($result)->toBeNull();
+});
+
+test('it loads database credentials from the site environment when none were set', function () {
+    $service = configureMockService(
+        settings: ['dbName' => 'my_db', 'server' => 1],
+        siteAttributes: ['id' => 2],
+        serverAttributes: ['databaseType' => 'mysql'],
+    );
+    $service->shouldReceive('siteEnvironmentFile')
+        ->once()
+        ->andReturn("APP_KEY=abc\nDB_USERNAME=app\nDB_PASSWORD=\"s3cret\"\nDB_HOST=127.0.0.1\nDB_PORT=3306\n");
+
+    $siteCommand = new ForgeSiteCommandData(
+        id: 10, serverId: 1, siteId: 2, command: 'import', status: 'finished', output: null, exitCode: 0,
+    );
+
+    $service->client->shouldReceive('runSiteCommand')
+        ->once()
+        ->withArgs(fn ($server, $site, $content) => str_contains($content, '-u app -ps3cret -h 127.0.0.1 -P 3306'))
+        ->andReturn($siteCommand);
+
+    $service->shouldReceive('waitForSiteCommand')
+        ->with($siteCommand)
+        ->once()
+        ->andReturn($siteCommand);
+
+    $next = fn () => 'next';
+
+    expect((new ImportDatabaseFromSql)->attemptImport($service, $next, 'x.sql'))->toBe('next');
+});
+
+test('it stops without running the command when no database credentials exist', function () {
+    $service = configureMockService(
+        settings: ['dbName' => 'my_db', 'server' => 1],
+        siteAttributes: ['id' => 2],
+        serverAttributes: ['databaseType' => 'mysql'],
+    );
+    $service->shouldReceive('siteEnvironmentFile')
+        ->once()
+        ->andReturn("APP_KEY=abc\n");
+
+    $service->client->shouldReceive('runSiteCommand')->never();
+
+    $called = false;
+    $next = function () use (&$called) {
+        $called = true;
+
+        return 'next';
+    };
+
+    expect((new ImportDatabaseFromSql)->attemptImport($service, $next, 'x.sql'))->toBeNull();
+    expect($called)->toBeFalse();
 });

@@ -13,9 +13,12 @@ declare(strict_types=1);
 
 namespace App\Services\Forge\Pipeline;
 
+use App\Services\Forge\Api\Exceptions\ForgeValidationException;
+use App\Services\Forge\Data\ForgeSiteData;
 use App\Services\Forge\ForgeService;
 use App\Traits\Outputifier;
 use Closure;
+use Illuminate\Support\Str;
 
 class OrCreateNewSite
 {
@@ -26,10 +29,7 @@ class OrCreateNewSite
         if (is_null($service->site)) {
             $this->information('Creating a new site.');
 
-            $site = $service->createSite(
-                $service->setting->server,
-                $this->gatherSiteData($service)
-            );
+            $site = $this->createSite($service);
 
             $service->setSite($site);
             $this->addAliases($service);
@@ -38,22 +38,60 @@ class OrCreateNewSite
         return $next($service);
     }
 
+    /**
+     * Create the site. In on-forge mode the name already carries the deterministic
+     * suffix "<label>-<hash>" (see ForgeService::getSuffixedSubdomain()), so there is no
+     * retry. If Forge still answers 422 "The provided name is unavailable.", fail with
+     * a message telling the user to pick another SUBDOMAIN_NAME.
+     */
+    private function createSite(ForgeService $service): ForgeSiteData
+    {
+        try {
+            return $service->createSite($service->setting->server, $this->gatherSiteData($service));
+        } catch (ForgeValidationException $e) {
+            if (! $service->usesOnForgeDomain() || ! $this->isNameUnavailable($e)) {
+                throw $e;
+            }
+
+            $message = sprintf(
+                "The on-forge.com name '%s' is already taken by another Forge site. Set SUBDOMAIN_NAME to a different value.",
+                $service->getSiteName()
+            );
+
+            throw new ForgeValidationException($message, 422, [$message]);
+        }
+    }
+
+    private function isNameUnavailable(ForgeValidationException $e): bool
+    {
+        return Str::contains(
+            Str::lower(implode(' ', [$e->getMessage(), ...$e->errors()])),
+            'name is unavailable'
+        );
+    }
+
     private function gatherSiteData(ForgeService $service): array
     {
         $data = [
             'type' => $service->setting->projectType,
-            'domain_mode' => 'custom',
-            'name' => $service->getFormattedDomainName(),
+            'domain_mode' => $service->usesOnForgeDomain() ? 'on-forge' : 'custom',
+            'name' => $service->getSiteName(),
             'www_redirect_type' => 'none',
             'allow_wildcard_subdomains' => false,
             'php_version' => $service->setting->phpVersion,
+            'root_directory' => $service->setting->rootDirectory,
             'web_directory' => $service->setting->directory,
             'source_control_provider' => $service->setting->gitProvider,
             'repository' => $service->setting->gitProvider !== 'custom' ? $service->setting->repository : $service->setting->repositoryUrl,
             'branch' => $service->setting->branch,
             'push_to_deploy' => $service->setting->quickDeploy,
-            'generate_deploy_key' => $service->setting->githubCreateDeployKey,
         ];
+
+        // Forge requires the keypair at create-time; generate_deploy_key alone is rejected.
+        if ($service->setting->deployKeyPublic && $service->setting->deployKeyPrivate) {
+            $data['public_deploy_key'] = $service->setting->deployKeyPublic;
+            $data['private_deploy_key'] = $service->setting->deployKeyPrivate;
+        }
 
         if ($nginxTemplate = $service->setting->nginxTemplate) {
             $this->information('---> Use the specified Nginx template.');
