@@ -48,6 +48,12 @@ class ImportDatabaseFromSql
             return $next($service);
         }
 
+        if ($service->siteNewlyMade && ! $this->databaseUserIsReady($service)) {
+            $this->warning('---> Database import skipped: the new database user could not connect in time. Continuing the deploy.');
+
+            return $next($service);
+        }
+
         $content = $this->buildImportCommandContent($service, $file);
 
         $siteCommand = $service->waitForSiteCommand(
@@ -71,6 +77,36 @@ class ImportDatabaseFromSql
         }
 
         return $next($service);
+    }
+
+    /**
+     * Forge creates the database user in the background, so it may not exist yet right after a new site is made.
+     */
+    protected function databaseUserIsReady(ForgeService $service): bool
+    {
+        $siteCommand = $service->waitForSiteCommand(
+            $service->client->runSiteCommand(
+                $service->setting->server,
+                $service->site->id,
+                $this->buildReadinessCommandContent($service)
+            )
+        );
+
+        return $siteCommand->status === 'finished';
+    }
+
+    /**
+     * One command that retries on the server for about 60 seconds. The subshell keeps "exit" away from Forge's own script.
+     */
+    public function buildReadinessCommandContent(ForgeService $service): string
+    {
+        $flag = str_contains($service->server->databaseType ?? '', 'postgres') ? '-c' : '-e';
+
+        return sprintf(
+            '(for i in $(seq 1 20); do %s %s "SELECT 1" > /dev/null && echo "Database user ready after $i attempt(s)." && exit 0; sleep 3; done; exit 1)',
+            $this->buildDatabaseConnection($service),
+            $flag
+        );
     }
 
     public function buildImportCommandContent(ForgeService $service, string $file): string

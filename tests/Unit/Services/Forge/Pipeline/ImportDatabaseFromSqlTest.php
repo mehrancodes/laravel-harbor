@@ -302,3 +302,38 @@ test('it continues without running the command when no database credentials exis
     expect((new ImportDatabaseFromSql)->attemptImport($service, $next, 'x.sql'))->toBe('next');
     expect($called)->toBeTrue();
 });
+
+test('it generates a readiness command that retries as the new database user', function (string $databaseType, string $expected) {
+    $service = configureMockService(['dbName' => 'my_db'], [], ['databaseType' => $databaseType]);
+    $service->setDatabase(['DB_USERNAME' => 'foo', 'DB_PASSWORD' => 'bar', 'DB_HOST' => '1.2.3.4', 'DB_PORT' => 1234]);
+
+    expect((new ImportDatabaseFromSql)->buildReadinessCommandContent($service))
+        ->toContain('seq 1 20', 'sleep 3', $expected);
+})->with([
+    'mysql' => ['mysql84', 'mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db -e "SELECT 1"'],
+    'postgres' => ['postgres16', 'psql postgres://foo:bar@1.2.3.4:1234/my_db -c "SELECT 1"'],
+]);
+
+test('it imports on a new site only once the database user is ready', function (string $readiness, array $expectedCommands) {
+    $service = configureMockService(['dbName' => 'my_db', 'server' => 1], ['id' => 2], ['databaseType' => 'mysql']);
+    $service->siteNewlyMade = true;
+    $service->setDatabase(['DB_USERNAME' => 'foo', 'DB_PASSWORD' => 'bar']);
+
+    $commands = [];
+    $service->client->shouldReceive('runSiteCommand')->andReturnUsing(
+        function ($server, $site, $content) use (&$commands, $readiness) {
+            $isCheck = str_contains($content, 'SELECT 1');
+            $commands[] = $isCheck ? 'check' : 'import';
+
+            return new ForgeSiteCommandData(
+                id: 10, serverId: 1, siteId: 2, command: $content, status: $isCheck ? $readiness : 'finished', output: '', exitCode: 0,
+            );
+        }
+    );
+
+    expect((new ImportDatabaseFromSql)->attemptImport($service, fn () => 'next', 'x.sql'))->toBe('next');
+    expect($commands)->toBe($expectedCommands);
+})->with([
+    'ready' => ['finished', ['check', 'import']],
+    'never ready' => ['failed', ['check']],
+]);
