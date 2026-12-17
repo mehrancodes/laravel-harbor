@@ -75,7 +75,7 @@ class SeedDatabase
 
         return trim(sprintf(
             '%s artisan db:seed %s',
-            $this->phpExecutable($service->site->phpVersion ?? $service->setting->phpVersion ?? 'php'),
+            self::phpExecutable($service->site->phpVersion ?? $service->setting->phpVersion ?? 'php'),
             $seeder
         ));
     }
@@ -85,8 +85,15 @@ class SeedDatabase
      * For example php83 corresponds to the php8.3 executable.
      * This workaround assumes no minor versions above 9!
      */
-    protected function phpExecutable(string $phpVersion): string
+    public static function phpExecutable(string $phpVersion): string
     {
-        return preg_replace_callback('/\d$/', fn ($matches) => '.'.$matches[0], $phpVersion);
+        // Forge sends the site's version as "php85" on some calls and as the label "PHP 8.5" on others.
+        $digits = preg_replace('/\D/', '', $phpVersion);
+
+        if (strlen($digits) < 2) {
+            return 'php';
+        }
+
+        return 'php'.substr($digits, 0, 1).'.'.substr($digits, 1);
     }
 }

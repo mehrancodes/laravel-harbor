@@ -17,6 +17,7 @@ use App\Services\Forge\Data\ForgeJobData;
 use App\Services\Forge\Data\ForgeServerData;
 use App\Services\Forge\Data\ForgeSiteCommandData;
 use App\Services\Forge\Data\ForgeSiteData;
+use RuntimeException;
 use Saloon\Enums\Method;
 
 class SaloonForgeClient implements ForgeClient
@@ -121,7 +122,42 @@ class SaloonForgeClient implements ForgeClient
             'command' => $command,
         ]);
 
-        return ForgeSiteCommandData::fromResource(JsonApiData::data($payload), $serverId, $siteId);
+        $resource = JsonApiData::data($payload);
+
+        // Forge answers the POST with 202 and no command resource, so the new command is read back from the list.
+        if (! isset($resource['id'])) {
+            $resources = $this->paginate($this->endpoint("/servers/{$serverId}/sites/{$siteId}/commands"));
+            $resource = self::newestCommandResource($resources, $command);
+
+            if ($resource === null) {
+                throw new RuntimeException('Forge accepted the site command, but it was not found in the site command list.');
+            }
+        }
+
+        return ForgeSiteCommandData::fromResource($resource, $serverId, $siteId);
+    }
+
+    /**
+     * The most recently created command resource with this exact command text, or null when none matches.
+     *
+     * @param  array<int, array<string, mixed>>  $resources
+     * @return array<string, mixed>|null
+     */
+    public static function newestCommandResource(array $resources, string $command): ?array
+    {
+        $matches = array_filter(
+            $resources,
+            static fn (array $resource) => (JsonApiData::attributes($resource)['command'] ?? null) === $command
+                && isset($resource['id'])
+        );
+
+        if ($matches === []) {
+            return null;
+        }
+
+        usort($matches, static fn (array $a, array $b) => (int) $b['id'] <=> (int) $a['id']);
+
+        return $matches[0];
     }
 
     public function getSiteCommand(string|int $serverId, string|int $siteId, string|int $commandId): ForgeSiteCommandData
