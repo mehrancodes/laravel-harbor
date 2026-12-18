@@ -73,10 +73,8 @@ class SeedDatabase
     {
         $seeder = '';
         if (is_string($service->setting->dbSeed)) {
-            $seeder = sprintf(
-                '--class=%s',
-                $service->setting->dbSeed
-            );
+            // Quoted so the shell keeps the backslashes of a namespaced class such as Database\Seeders\DemoSeeder.
+            $seeder = '--class='.escapeshellarg($service->setting->dbSeed);
         }
 
         return trim(sprintf(
