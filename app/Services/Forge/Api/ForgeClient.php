@@ -7,9 +7,11 @@ namespace App\Services\Forge\Api;
 use App\Services\Forge\Data\ForgeDaemonData;
 use App\Services\Forge\Data\ForgeDatabaseData;
 use App\Services\Forge\Data\ForgeDatabaseUserData;
+use App\Services\Forge\Data\ForgeDeploymentData;
 use App\Services\Forge\Data\ForgeDomainData;
 use App\Services\Forge\Data\ForgeJobData;
 use App\Services\Forge\Data\ForgeServerData;
+use App\Services\Forge\Data\ForgeSiteCommandData;
 use App\Services\Forge\Data\ForgeSiteData;
 
 interface ForgeClient
@@ -41,7 +43,21 @@ interface ForgeClient
 
     public function deploySite(string|int $serverId, string|int $siteId): void;
 
+    /**
+     * @return array<int, ForgeDeploymentData>
+     */
+    public function listDeployments(string|int $serverId, string|int $siteId): array;
+
     public function runSiteCommand(string|int $serverId, string|int $siteId, string $command): void;
+
+    /**
+     * Run a site command and return it, so its status can be followed.
+     */
+    public function runSiteCommandAndFind(string|int $serverId, string|int $siteId, string $command): ForgeSiteCommandData;
+
+    public function getSiteCommand(string|int $serverId, string|int $siteId, string|int $commandId): ForgeSiteCommandData;
+
+    public function getSiteCommandOutput(string|int $serverId, string|int $siteId, string|int $commandId): string;
 
     public function createWebhook(string|int $serverId, string|int $siteId, string $url): void;
 

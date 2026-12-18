@@ -12,10 +12,13 @@ use App\Services\Forge\Api\Support\JsonApiData;
 use App\Services\Forge\Data\ForgeDaemonData;
 use App\Services\Forge\Data\ForgeDatabaseData;
 use App\Services\Forge\Data\ForgeDatabaseUserData;
+use App\Services\Forge\Data\ForgeDeploymentData;
 use App\Services\Forge\Data\ForgeDomainData;
 use App\Services\Forge\Data\ForgeJobData;
 use App\Services\Forge\Data\ForgeServerData;
+use App\Services\Forge\Data\ForgeSiteCommandData;
 use App\Services\Forge\Data\ForgeSiteData;
+use RuntimeException;
 use Saloon\Enums\Method;
 
 class SaloonForgeClient implements ForgeClient
@@ -114,11 +117,84 @@ class SaloonForgeClient implements ForgeClient
         $this->sendRequest(Method::POST, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/deployments"));
     }
 
+    public function listDeployments(string|int $serverId, string|int $siteId): array
+    {
+        $resources = $this->paginate($this->endpoint("/servers/{$serverId}/sites/{$siteId}/deployments"));
+
+        return array_map(static fn (array $resource) => ForgeDeploymentData::fromResource($resource), $resources);
+    }
+
     public function runSiteCommand(string|int $serverId, string|int $siteId, string $command): void
     {
         $this->sendRequest(Method::POST, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/commands"), [
             'command' => $command,
         ]);
+    }
+
+    public function runSiteCommandAndFind(string|int $serverId, string|int $siteId, string $command): ForgeSiteCommandData
+    {
+        $payload = $this->sendRequest(Method::POST, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/commands"), [
+            'command' => $command,
+        ]);
+
+        $resource = JsonApiData::data($payload);
+
+        // Forge answers the POST with 202 and no command resource, so the new command is read back from the list.
+        if (! isset($resource['id'])) {
+            $resources = $this->paginate($this->endpoint("/servers/{$serverId}/sites/{$siteId}/commands"));
+            $resource = self::newestCommandResource($resources, $command);
+
+            if ($resource === null) {
+                throw new RuntimeException('Forge accepted the site command, but it was not found in the site command list.');
+            }
+        }
+
+        return ForgeSiteCommandData::fromResource($resource, $serverId, $siteId);
+    }
+
+    /**
+     * The most recently created command resource with this exact command text, or null when none matches.
+     *
+     * @param  array<int, array<string, mixed>>  $resources
+     * @return array<string, mixed>|null
+     */
+    public static function newestCommandResource(array $resources, string $command): ?array
+    {
+        $matches = array_filter(
+            $resources,
+            static fn (array $resource) => (JsonApiData::attributes($resource)['command'] ?? null) === $command
+                && isset($resource['id'])
+        );
+
+        if ($matches === []) {
+            return null;
+        }
+
+        usort($matches, static fn (array $a, array $b) => (int) $b['id'] <=> (int) $a['id']);
+
+        return $matches[0];
+    }
+
+    public function getSiteCommand(string|int $serverId, string|int $siteId, string|int $commandId): ForgeSiteCommandData
+    {
+        $payload = $this->sendRequest(Method::GET, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/commands/{$commandId}"));
+
+        return ForgeSiteCommandData::fromResource(JsonApiData::data($payload), $serverId, $siteId);
+    }
+
+    public function getSiteCommandOutput(string|int $serverId, string|int $siteId, string|int $commandId): string
+    {
+        $payload = $this->sendRequest(Method::GET, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/commands/{$commandId}/output"));
+
+        $data = JsonApiData::data($payload);
+
+        if (is_string($data)) {
+            return $data;
+        }
+
+        $attributes = JsonApiData::attributes(is_array($data) ? $data : $payload);
+
+        return (string) ($attributes['output'] ?? $attributes['content'] ?? $payload['output'] ?? '');
     }
 
     public function createWebhook(string|int $serverId, string|int $siteId, string $url): void

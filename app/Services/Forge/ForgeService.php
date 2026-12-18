@@ -20,10 +20,13 @@ use App\Services\Forge\Api\ForgeClient;
 use App\Services\Forge\Data\ForgeDaemonData;
 use App\Services\Forge\Data\ForgeDatabaseData;
 use App\Services\Forge\Data\ForgeDatabaseUserData;
+use App\Services\Forge\Data\ForgeDeploymentData;
 use App\Services\Forge\Data\ForgeDomainData;
 use App\Services\Forge\Data\ForgeJobData;
 use App\Services\Forge\Data\ForgeServerData;
+use App\Services\Forge\Data\ForgeSiteCommandData;
 use App\Services\Forge\Data\ForgeSiteData;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -63,6 +66,11 @@ class ForgeService
      * To check weather the site is created now.
      */
     public bool $siteNewlyMade = false;
+
+    /**
+     * Whether the deployment started in this run finished, when it was followed for the seed. Null when not followed.
+     */
+    public ?bool $deploymentFinished = null;
 
     public function __construct(public ForgeSetting $setting, public ForgeClient $client) {}
 
@@ -253,6 +261,24 @@ class ForgeService
         $this->siteNewlyMade = true;
     }
 
+    /**
+     * Database credentials read from the site's .env, for sites not created in this run.
+     *
+     * @return array<string, string>
+     */
+    public function databaseFromSiteEnvironment(): array
+    {
+        $database = [];
+
+        foreach (preg_split('/\r?\n/', $this->siteEnvironmentFile()) ?: [] as $line) {
+            if (preg_match('/^\s*(DB_(?:USERNAME|PASSWORD|HOST|PORT|DATABASE))\s*=\s*(.*)$/', $line, $matches)) {
+                $database[$matches[1]] = trim($matches[2], " \t\"'");
+            }
+        }
+
+        return $database;
+    }
+
     public function getSiteLink(): string
     {
         if ($this->setting->environmentUrl) {
@@ -301,9 +327,22 @@ class ForgeService
         $this->client->deleteSite($this->setting->server, $this->site->id);
     }
 
-    public function deploySite(bool $waitOnDeploy = false): void
+    /**
+     * With $followDeployment (used when the seed must run after the deploy), the deployment itself is
+     * followed and its result kept in $deploymentFinished, without failing the provision. Otherwise the
+     * wait is unchanged from earlier Harbor versions.
+     */
+    public function deploySite(bool $waitOnDeploy = false, bool $followDeployment = false): void
     {
+        $previousDeploymentId = $followDeployment ? (int) $this->latestDeployment()?->id : 0;
+
         $this->client->deploySite($this->setting->server, $this->site->id);
+
+        if ($followDeployment) {
+            $this->deploymentFinished = $this->waitForDeploymentToFinish($previousDeploymentId);
+
+            return;
+        }
 
         if ($waitOnDeploy) {
             $this->waitUntilDeployCompletes();
@@ -313,6 +352,13 @@ class ForgeService
     public function executeSiteCommand(string $command): void
     {
         $this->client->runSiteCommand($this->setting->server, $this->site->id, $command);
+    }
+
+    public function waitForSiteCommand(ForgeSiteCommandData $siteCommand): ForgeSiteCommandData
+    {
+        $waiter = app()->makeWith(ForgeSiteCommandWaiter::class, ['client' => $this->client]);
+
+        return $waiter->waitFor($siteCommand);
     }
 
     public function siteEnvironmentFile(): string
@@ -469,6 +515,42 @@ class ForgeService
         }
 
         throw new RuntimeException('Timed out while waiting for site deployment to complete.');
+    }
+
+    /**
+     * The site status stays "installed" while a deployment runs, so the deployment itself is followed:
+     * the first one newer than the latest deployment seen before this deploy was triggered.
+     */
+    protected function waitForDeploymentToFinish(int $previousDeploymentId): bool
+    {
+        $timeoutAt = time() + (int) $this->setting->timeoutSeconds;
+
+        do {
+            $deployment = $this->latestDeployment();
+
+            if ($deployment && (int) $deployment->id > $previousDeploymentId) {
+                if ($deployment->status === 'finished') {
+                    $this->setSite($this->client->getSite($this->setting->server, $this->site->id));
+
+                    return true;
+                }
+
+                if (in_array($deployment->status, ['failed', 'failed-build', 'cancelled'], true)) {
+                    return false;
+                }
+            }
+
+            Sleep::for(5)->seconds();
+        } while (time() <= $timeoutAt);
+
+        return false;
+    }
+
+    protected function latestDeployment(): ?ForgeDeploymentData
+    {
+        return collect($this->client->listDeployments($this->setting->server, $this->site->id))
+            ->sortByDesc(fn (ForgeDeploymentData $deployment) => (int) $deployment->id)
+            ->first();
     }
 
     protected function waitUntilSiteIsInstalled(ForgeSiteData $site): ForgeSiteData

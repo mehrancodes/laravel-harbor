@@ -13,8 +13,9 @@ declare(strict_types=1);
 
 namespace App\Services\Forge;
 
-use App\Services\Forge\Exceptions\ValidationException;
 use App\Rules\BranchNameRegex;
+use App\Rules\DBSeed;
+use App\Services\Forge\Exceptions\ValidationException;
 use App\Traits\Outputifier;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -167,6 +168,21 @@ class ForgeSetting
     public ?string $dbName;
 
     /**
+     * Flag / seeder class to seed the database after first provision.
+     */
+    public bool|string $dbSeed = false;
+
+    /**
+     * Path of a SQL file on the server to import into the database.
+     */
+    public ?string $dbImportSql = null;
+
+    /**
+     * Flag to import the SQL file on every deployment, not only first provision.
+     */
+    public bool $dbImportOnDeployment = false;
+
+    /**
      * Flag to auto-source environment variables in deployment.
      */
     public bool $autoSourceRequired;
@@ -268,6 +284,10 @@ class ForgeSetting
 
     private function init(array $configurations): void
     {
+        if (array_key_exists('db_seed', $configurations)) {
+            $configurations['db_seed'] = self::normalizeDbSeed($configurations['db_seed']);
+        }
+
         // Warn only when the deprecated env var is explicitly set and the new one is not.
         if (getenv('FORGE_GITHUB_DEPLOY_KEY') !== false && getenv('FORGE_DEPLOY_KEY') === false) {
             $this->warning('---> FORGE_GITHUB_DEPLOY_KEY is deprecated. Please switch to FORGE_DEPLOY_KEY.');
@@ -285,6 +305,32 @@ class ForgeSetting
                 $this->$key = $value;
             }
         }
+    }
+
+    /**
+     * Env values arrive as strings: "false" and "0" must not seed, and "1" must not become a seeder class.
+     */
+    public static function normalizeDbSeed(mixed $value): bool|string
+    {
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        if (is_int($value)) {
+            return $value !== 0;
+        }
+
+        $value = trim((string) $value);
+
+        if (in_array(strtolower($value), ['', '0', 'false', 'no', 'off', 'null'], true)) {
+            return false;
+        }
+
+        if (in_array(strtolower($value), ['1', 'true', 'yes', 'on'], true)) {
+            return true;
+        }
+
+        return $value;
     }
 
     protected function validate(array $configurations): \Illuminate\Validation\Validator
@@ -315,6 +361,9 @@ class ForgeSetting
             'db_creation_required' => ['boolean'],
             'force_delete_old_database' => ['boolean'],
             'db_name' => ['nullable', 'string'],
+            'db_seed' => [new DBSeed],
+            'db_import_sql' => ['nullable', 'string'],
+            'db_import_on_deployment' => ['boolean'],
             'auto_source_required' => ['boolean'],
             'ssl_required' => ['boolean'],
             'wait_on_ssl' => ['boolean'],
