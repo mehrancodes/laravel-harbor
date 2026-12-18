@@ -72,7 +72,22 @@ test('it generates seed command with custom seeder', function () {
     $pipe = new SeedDatabase;
 
     expect($pipe->buildImportCommandContent($service))
-        ->toBe('php artisan db:seed --force --class=FooSeeder');
+        ->toBe("php artisan db:seed --force --class='FooSeeder'");
+});
+
+test('it keeps the backslashes of a namespaced seeder class in the shell', function () {
+    $service = configureMockService([
+        'dbSeed' => 'Database\\Seeders\\DemoSeeder',
+    ]);
+    $service->siteNewlyMade = true;
+
+    $command = (new SeedDatabase)->buildImportCommandContent($service);
+
+    expect($command)->toBe("php artisan db:seed --force --class='Database\\Seeders\\DemoSeeder'");
+
+    // What the server's shell passes to artisan.
+    expect(shell_exec('printf %s '.substr($command, strlen('php artisan db:seed --force '))))
+        ->toBe('--class=Database\\Seeders\\DemoSeeder');
 });
 
 test('it executes seed command with finished response', function () {
