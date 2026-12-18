@@ -1,0 +1,8 @@
+{
+  "_note": "Repo config for the agent-workflow runner. The machine-local env file is set in the project file, not here.",
+  "setup": [
+    "composer install --no-interaction"
+  ],
+  "test": "vendor/bin/pest",
+  "env_file": ".env"
+}
