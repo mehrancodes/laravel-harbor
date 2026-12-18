@@ -124,7 +124,14 @@ class SaloonForgeClient implements ForgeClient
         return array_map(static fn (array $resource) => ForgeDeploymentData::fromResource($resource), $resources);
     }
 
-    public function runSiteCommand(string|int $serverId, string|int $siteId, string $command): ForgeSiteCommandData
+    public function runSiteCommand(string|int $serverId, string|int $siteId, string $command): void
+    {
+        $this->sendRequest(Method::POST, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/commands"), [
+            'command' => $command,
+        ]);
+    }
+
+    public function runSiteCommandAndFind(string|int $serverId, string|int $siteId, string $command): ForgeSiteCommandData
     {
         $payload = $this->sendRequest(Method::POST, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/commands"), [
             'command' => $command,

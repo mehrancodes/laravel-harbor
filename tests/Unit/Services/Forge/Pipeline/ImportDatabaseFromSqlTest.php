@@ -88,17 +88,17 @@ test('it generates import command', function (string $databaseType, string $file
     expect($pipe->buildImportCommandContent($service, '/path/to/'.$file))
         ->toBe($expected);
 })->with([
-    'mysql with .gz extension' => ['mysql', 'db.sql.gz', 'set -o pipefail; gunzip < /path/to/db.sql.gz | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
-    'mysql with .zip extension' => ['mysql', 'db.sql.zip', 'set -o pipefail; unzip -p /path/to/db.sql.zip | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
-    'mysql with .sql extension' => ['mysql', 'db.sql', 'set -o pipefail; cat /path/to/db.sql | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
+    'mysql with .gz extension' => ['mysql', 'db.sql.gz', "set -o pipefail; gunzip < '/path/to/db.sql.gz' | mysql -u 'foo' -p'bar' -h '1.2.3.4' -P '1234' 'my_db'"],
+    'mysql with .zip extension' => ['mysql', 'db.sql.zip', "set -o pipefail; unzip -p '/path/to/db.sql.zip' | mysql -u 'foo' -p'bar' -h '1.2.3.4' -P '1234' 'my_db'"],
+    'mysql with .sql extension' => ['mysql', 'db.sql', "set -o pipefail; cat '/path/to/db.sql' | mysql -u 'foo' -p'bar' -h '1.2.3.4' -P '1234' 'my_db'"],
 
-    'mariadb with .gz extension' => ['mariadb', 'db.sql.gz', 'set -o pipefail; gunzip < /path/to/db.sql.gz | mariadb -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
-    'mariadb with .zip extension' => ['mariadb', 'db.sql.zip', 'set -o pipefail; unzip -p /path/to/db.sql.zip | mariadb -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
-    'mariadb with .sql extension' => ['mariadb', 'db.sql', 'set -o pipefail; cat /path/to/db.sql | mariadb -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
+    'mariadb with .gz extension' => ['mariadb', 'db.sql.gz', "set -o pipefail; gunzip < '/path/to/db.sql.gz' | mariadb -u 'foo' -p'bar' -h '1.2.3.4' -P '1234' 'my_db'"],
+    'mariadb with .zip extension' => ['mariadb', 'db.sql.zip', "set -o pipefail; unzip -p '/path/to/db.sql.zip' | mariadb -u 'foo' -p'bar' -h '1.2.3.4' -P '1234' 'my_db'"],
+    'mariadb with .sql extension' => ['mariadb', 'db.sql', "set -o pipefail; cat '/path/to/db.sql' | mariadb -u 'foo' -p'bar' -h '1.2.3.4' -P '1234' 'my_db'"],
 
-    'postgres with .gz extension' => ['postgres', 'db.sql.gz', 'set -o pipefail; gunzip < /path/to/db.sql.gz | psql postgres://foo:bar@1.2.3.4:1234/my_db -v ON_ERROR_STOP=1'],
-    'postgres with .zip extension' => ['postgres', 'db.sql.zip', 'set -o pipefail; unzip -p /path/to/db.sql.zip | psql postgres://foo:bar@1.2.3.4:1234/my_db -v ON_ERROR_STOP=1'],
-    'postgres with .sql extension' => ['postgres', 'db.sql', 'set -o pipefail; cat /path/to/db.sql | psql postgres://foo:bar@1.2.3.4:1234/my_db -v ON_ERROR_STOP=1'],
+    'postgres with .gz extension' => ['postgres', 'db.sql.gz', "set -o pipefail; gunzip < '/path/to/db.sql.gz' | psql 'postgres://foo:bar@1.2.3.4:1234/my_db' -v ON_ERROR_STOP=1"],
+    'postgres with .zip extension' => ['postgres', 'db.sql.zip', "set -o pipefail; unzip -p '/path/to/db.sql.zip' | psql 'postgres://foo:bar@1.2.3.4:1234/my_db' -v ON_ERROR_STOP=1"],
+    'postgres with .sql extension' => ['postgres', 'db.sql', "set -o pipefail; cat '/path/to/db.sql' | psql 'postgres://foo:bar@1.2.3.4:1234/my_db' -v ON_ERROR_STOP=1"],
 ]);
 
 test('it executes import command with finished response', function () {
@@ -125,14 +125,14 @@ test('it executes import command with finished response', function () {
         id: 10,
         serverId: 1,
         siteId: 2,
-        command: 'set -o pipefail; cat x.sql | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db',
+        command: "set -o pipefail; cat 'x.sql' | mysql -u 'foo' -p'bar' -h '1.2.3.4' -P '1234' 'my_db'",
         status: 'finished',
         output: '',
         exitCode: 0,
     );
 
-    $service->client->shouldReceive('runSiteCommand')
-        ->with(1, 2, 'set -o pipefail; cat x.sql | mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db')
+    $service->client->shouldReceive('runSiteCommandAndFind')
+        ->with(1, 2, "set -o pipefail; cat 'x.sql' | mysql -u 'foo' -p'bar' -h '1.2.3.4' -P '1234' 'my_db'")
         ->once()
         ->andReturn($siteCommand);
 
@@ -181,7 +181,7 @@ test('it executes import command with failure status', function () {
         exitCode: 1,
     );
 
-    $service->client->shouldReceive('runSiteCommand')
+    $service->client->shouldReceive('runSiteCommandAndFind')
         ->once()
         ->andReturn($siteCommand);
 
@@ -230,7 +230,7 @@ test('it executes import command with missing status', function () {
         exitCode: null,
     );
 
-    $service->client->shouldReceive('runSiteCommand')
+    $service->client->shouldReceive('runSiteCommandAndFind')
         ->once()
         ->andReturn($siteCommand);
 
@@ -265,9 +265,9 @@ test('it loads database credentials from the site environment when none were set
         id: 10, serverId: 1, siteId: 2, command: 'import', status: 'finished', output: null, exitCode: 0,
     );
 
-    $service->client->shouldReceive('runSiteCommand')
+    $service->client->shouldReceive('runSiteCommandAndFind')
         ->once()
-        ->withArgs(fn ($server, $site, $content) => str_contains($content, '-u app -ps3cret -h 127.0.0.1 -P 3306'))
+        ->withArgs(fn ($server, $site, $content) => str_contains($content, "-u 'app' -p's3cret' -h '127.0.0.1' -P '3306'"))
         ->andReturn($siteCommand);
 
     $service->shouldReceive('waitForSiteCommand')
@@ -290,7 +290,7 @@ test('it continues without running the command when no database credentials exis
         ->once()
         ->andReturn("APP_KEY=abc\n");
 
-    $service->client->shouldReceive('runSiteCommand')->never();
+    $service->client->shouldReceive('runSiteCommandAndFind')->never();
 
     $called = false;
     $next = function () use (&$called) {
@@ -310,8 +310,8 @@ test('it generates a readiness command that retries as the new database user', f
     expect((new ImportDatabaseFromSql)->buildReadinessCommandContent($service))
         ->toContain('seq 1 20', 'sleep 3', $expected);
 })->with([
-    'mysql' => ['mysql84', 'mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db -e "SELECT 1"'],
-    'postgres' => ['postgres16', 'psql postgres://foo:bar@1.2.3.4:1234/my_db -v ON_ERROR_STOP=1 -c "SELECT 1"'],
+    'mysql' => ['mysql84', "mysql -u 'foo' -p'bar' -h '1.2.3.4' -P '1234' 'my_db' -e \"SELECT 1\""],
+    'postgres' => ['postgres16', "psql 'postgres://foo:bar@1.2.3.4:1234/my_db' -v ON_ERROR_STOP=1 -c \"SELECT 1\""],
 ]);
 
 test('it imports on a new site only once the database user is ready', function (string $readiness, array $expectedCommands) {
@@ -320,7 +320,7 @@ test('it imports on a new site only once the database user is ready', function (
     $service->setDatabase(['DB_USERNAME' => 'foo', 'DB_PASSWORD' => 'bar']);
 
     $commands = [];
-    $service->client->shouldReceive('runSiteCommand')->andReturnUsing(
+    $service->client->shouldReceive('runSiteCommandAndFind')->andReturnUsing(
         function ($server, $site, $content) use (&$commands, $readiness) {
             $isCheck = str_contains($content, 'SELECT 1');
             $commands[] = $isCheck ? 'check' : 'import';
@@ -343,5 +343,13 @@ test('it fills in the local Postgres host and port and encodes the credentials',
     $service->setDatabase(['DB_USERNAME' => 'pr_x', 'DB_PASSWORD' => 'p@ss/w:rd']);
 
     expect((new ImportDatabaseFromSql)->buildImportCommandContent($service, '/d.sql'))
-        ->toBe('set -o pipefail; cat /d.sql | psql postgres://pr_x:p%40ss%2Fw%3Ard@127.0.0.1:5432/my_db -v ON_ERROR_STOP=1');
+        ->toBe("set -o pipefail; cat '/d.sql' | psql 'postgres://pr_x:p%40ss%2Fw%3Ard@127.0.0.1:5432/my_db' -v ON_ERROR_STOP=1");
+});
+
+test('it quotes the dump path and credentials for the shell', function () {
+    $service = configureMockService(['dbName' => 'my_db'], [], ['databaseType' => 'mysql84']);
+    $service->setDatabase(['DB_USERNAME' => 'app', 'DB_PASSWORD' => "p\$a`ss w'd"]);
+
+    expect((new ImportDatabaseFromSql)->buildImportCommandContent($service, '/home/forge/my dump.sql'))
+        ->toBe("set -o pipefail; cat '/home/forge/my dump.sql' | mysql -u 'app' -p'p\$a`ss w'\\''d' 'my_db'");
 });

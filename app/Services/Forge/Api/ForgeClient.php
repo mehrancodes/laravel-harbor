@@ -48,7 +48,12 @@ interface ForgeClient
      */
     public function listDeployments(string|int $serverId, string|int $siteId): array;
 
-    public function runSiteCommand(string|int $serverId, string|int $siteId, string $command): ForgeSiteCommandData;
+    public function runSiteCommand(string|int $serverId, string|int $siteId, string $command): void;
+
+    /**
+     * Run a site command and return it, so its status can be followed.
+     */
+    public function runSiteCommandAndFind(string|int $serverId, string|int $siteId, string $command): ForgeSiteCommandData;
 
     public function getSiteCommand(string|int $serverId, string|int $siteId, string|int $commandId): ForgeSiteCommandData;
 

@@ -57,7 +57,7 @@ class ImportDatabaseFromSql
         $content = $this->buildImportCommandContent($service, $file);
 
         $siteCommand = $service->waitForSiteCommand(
-            $service->client->runSiteCommand(
+            $service->client->runSiteCommandAndFind(
                 $service->setting->server,
                 $service->site->id,
                 $content
@@ -85,7 +85,7 @@ class ImportDatabaseFromSql
     protected function databaseUserIsReady(ForgeService $service): bool
     {
         $siteCommand = $service->waitForSiteCommand(
-            $service->client->runSiteCommand(
+            $service->client->runSiteCommandAndFind(
                 $service->setting->server,
                 $service->site->id,
                 $this->buildReadinessCommandContent($service)
@@ -112,9 +112,9 @@ class ImportDatabaseFromSql
     public function buildImportCommandContent(ForgeService $service, string $file): string
     {
         $extract = match (pathinfo($file, PATHINFO_EXTENSION)) {
-            'gz' => "gunzip < {$file}",
-            'zip' => "unzip -p {$file}",
-            default => "cat {$file}",
+            'gz' => 'gunzip < '.escapeshellarg($file),
+            'zip' => 'unzip -p '.escapeshellarg($file),
+            default => 'cat '.escapeshellarg($file),
         };
 
         // Without pipefail a missing or corrupt dump goes unnoticed: the database client gets no input and exits 0.
@@ -134,23 +134,25 @@ class ImportDatabaseFromSql
             // A URI without a host is read as "user:password" = "host:port", so the host and port are always given.
             // ON_ERROR_STOP makes psql exit non-zero on a bad statement instead of skipping it.
             return sprintf(
-                'psql postgres://%s:%s@%s:%s/%s -v ON_ERROR_STOP=1',
-                rawurlencode((string) $service->database['DB_USERNAME']),
-                rawurlencode((string) $service->database['DB_PASSWORD']),
-                $service->database['DB_HOST'] ?? '127.0.0.1',
-                $service->database['DB_PORT'] ?? '5432',
-                $service->getFormattedDatabaseName(),
+                'psql %s -v ON_ERROR_STOP=1',
+                escapeshellarg(sprintf(
+                    'postgres://%s:%s@%s:%s/%s',
+                    rawurlencode((string) $service->database['DB_USERNAME']),
+                    rawurlencode((string) $service->database['DB_PASSWORD']),
+                    $service->database['DB_HOST'] ?? '127.0.0.1',
+                    $service->database['DB_PORT'] ?? '5432',
+                    $service->getFormattedDatabaseName(),
+                )),
             );
         }
 
-        return sprintf(
-            '%s -u %s -p%s %s %s %s',
+        return implode(' ', array_filter([
             str_contains($databaseType, 'mariadb') ? 'mariadb' : 'mysql',
-            $service->database['DB_USERNAME'],
-            $service->database['DB_PASSWORD'],
-            isset($service->database['DB_HOST']) ? '-h '.$service->database['DB_HOST'] : '',
-            isset($service->database['DB_PORT']) ? '-P '.$service->database['DB_PORT'] : '',
-            $service->getFormattedDatabaseName(),
-        );
+            '-u '.escapeshellarg((string) $service->database['DB_USERNAME']),
+            '-p'.escapeshellarg((string) $service->database['DB_PASSWORD']),
+            isset($service->database['DB_HOST']) ? '-h '.escapeshellarg((string) $service->database['DB_HOST']) : null,
+            isset($service->database['DB_PORT']) ? '-P '.escapeshellarg((string) $service->database['DB_PORT']) : null,
+            escapeshellarg($service->getFormattedDatabaseName()),
+        ]));
     }
 }

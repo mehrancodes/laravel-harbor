@@ -67,6 +67,11 @@ class ForgeService
      */
     public bool $siteNewlyMade = false;
 
+    /**
+     * Whether the deployment started in this run finished, when it was followed for the seed. Null when not followed.
+     */
+    public ?bool $deploymentFinished = null;
+
     public function __construct(public ForgeSetting $setting, public ForgeClient $client) {}
 
     public function setServer(ForgeServerData $server): void
@@ -322,14 +327,25 @@ class ForgeService
         $this->client->deleteSite($this->setting->server, $this->site->id);
     }
 
-    public function deploySite(bool $waitOnDeploy = false): void
+    /**
+     * With $followDeployment (used when the seed must run after the deploy), the deployment itself is
+     * followed and its result kept in $deploymentFinished, without failing the provision. Otherwise the
+     * wait is unchanged from earlier Harbor versions.
+     */
+    public function deploySite(bool $waitOnDeploy = false, bool $followDeployment = false): void
     {
-        $previousDeploymentId = $waitOnDeploy ? (int) $this->latestDeployment()?->id : 0;
+        $previousDeploymentId = $followDeployment ? (int) $this->latestDeployment()?->id : 0;
 
         $this->client->deploySite($this->setting->server, $this->site->id);
 
+        if ($followDeployment) {
+            $this->deploymentFinished = $this->waitForDeploymentToFinish($previousDeploymentId);
+
+            return;
+        }
+
         if ($waitOnDeploy) {
-            $this->waitUntilDeployCompletes($previousDeploymentId);
+            $this->waitUntilDeployCompletes();
         }
     }
 
@@ -476,11 +492,36 @@ class ForgeService
         }
     }
 
+    protected function waitUntilDeployCompletes(): void
+    {
+        $startedAt = time();
+        $timeoutAt = $startedAt + (int) $this->setting->timeoutSeconds;
+        $readyStates = ['deployed', 'installed', 'never-deployed'];
+        $failedStates = ['failed', 'removing', 'uninstalling'];
+
+        while (time() <= $timeoutAt) {
+            $latestSite = $this->client->getSite($this->setting->server, $this->site->id);
+            $this->setSite($latestSite);
+
+            if (in_array($latestSite->status, $readyStates, true)) {
+                return;
+            }
+
+            if (in_array($latestSite->status, $failedStates, true)) {
+                throw new RuntimeException("Site deployment failed with status [{$latestSite->status}].");
+            }
+
+            sleep(5);
+        }
+
+        throw new RuntimeException('Timed out while waiting for site deployment to complete.');
+    }
+
     /**
      * The site status stays "installed" while a deployment runs, so the deployment itself is followed:
      * the first one newer than the latest deployment seen before this deploy was triggered.
      */
-    protected function waitUntilDeployCompletes(int $previousDeploymentId): void
+    protected function waitForDeploymentToFinish(int $previousDeploymentId): bool
     {
         $timeoutAt = time() + (int) $this->setting->timeoutSeconds;
 
@@ -491,18 +532,18 @@ class ForgeService
                 if ($deployment->status === 'finished') {
                     $this->setSite($this->client->getSite($this->setting->server, $this->site->id));
 
-                    return;
+                    return true;
                 }
 
                 if (in_array($deployment->status, ['failed', 'failed-build', 'cancelled'], true)) {
-                    throw new RuntimeException("Site deployment failed with status [{$deployment->status}].");
+                    return false;
                 }
             }
 
             Sleep::for(5)->seconds();
         } while (time() <= $timeoutAt);
 
-        throw new RuntimeException('Timed out while waiting for site deployment to complete.');
+        return false;
     }
 
     protected function latestDeployment(): ?ForgeDeploymentData

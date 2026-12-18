@@ -25,7 +25,10 @@ class DeploySite
     {
         $this->information('Start deploying the site.');
 
-        $service->deploySite($service->setting->waitOnDeploy);
+        // Only a seed on a new site needs the deployment to have finished (composer install, migrations).
+        $followDeployment = $service->siteNewlyMade && (bool) $service->setting->dbSeed;
+
+        $service->deploySite($service->setting->waitOnDeploy, $followDeployment);
 
         return $next($service);
     }

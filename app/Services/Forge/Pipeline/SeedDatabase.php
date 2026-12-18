@@ -31,6 +31,12 @@ class SeedDatabase
             return $next($service);
         }
 
+        if ($service->deploymentFinished === false) {
+            $this->warning('---> Database seed skipped: the deployment failed or did not finish in time. Continuing the deploy.');
+
+            return $next($service);
+        }
+
         return $this->attemptSeed($service, $next);
     }
 
@@ -41,7 +47,7 @@ class SeedDatabase
         $content = $this->buildImportCommandContent($service);
 
         $siteCommand = $service->waitForSiteCommand(
-            $service->client->runSiteCommand(
+            $service->client->runSiteCommandAndFind(
                 $service->setting->server,
                 $service->site->id,
                 $content

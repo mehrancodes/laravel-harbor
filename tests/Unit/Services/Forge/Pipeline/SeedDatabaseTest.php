@@ -97,7 +97,7 @@ test('it executes seed command with finished response', function () {
         exitCode: 0,
     );
 
-    $service->client->shouldReceive('runSiteCommand')
+    $service->client->shouldReceive('runSiteCommandAndFind')
         ->with(1, 2, 'php artisan db:seed --force')
         ->once()
         ->andReturn($siteCommand);
@@ -134,7 +134,7 @@ test('it executes seed command with failure status', function () {
         exitCode: 1,
     );
 
-    $service->client->shouldReceive('runSiteCommand')
+    $service->client->shouldReceive('runSiteCommandAndFind')
         ->once()
         ->andReturn($siteCommand);
 
@@ -170,7 +170,7 @@ test('it executes seed command with missing status', function () {
         exitCode: null,
     );
 
-    $service->client->shouldReceive('runSiteCommand')
+    $service->client->shouldReceive('runSiteCommandAndFind')
         ->once()
         ->andReturn($siteCommand);
 
