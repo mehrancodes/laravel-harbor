@@ -353,3 +353,60 @@ test('it quotes the dump path and credentials for the shell', function () {
     expect((new ImportDatabaseFromSql)->buildImportCommandContent($service, '/home/forge/my dump.sql'))
         ->toBe("set -o pipefail; cat '/home/forge/my dump.sql' | mysql -u 'app' -p'p\$a`ss w'\\''d' 'my_db'");
 });
+
+test('it generates a download and import command for an https URL', function (string $databaseType, string $url, string $expected) {
+    $service = configureMockService(
+        settings: [
+            'dbName' => 'my_db',
+        ],
+        serverAttributes: [
+            'databaseType' => $databaseType,
+        ]
+    );
+    $service->setDatabase([
+        'DB_USERNAME' => 'foo',
+        'DB_PASSWORD' => 'bar',
+    ]);
+
+    $pipe = new ImportDatabaseFromSql;
+
+    expect($pipe->buildImportCommandContent($service, $url))
+        ->toBe($expected);
+})->with([
+    'mysql .sql.gz with a signed query' => [
+        'mysql',
+        'https://bucket.s3.amazonaws.com/db.sql.gz?X-Amz-Signature=abc&X-Amz-Expires=600',
+        "(set -o pipefail; harbor_dump=\$(mktemp -d); trap 'rm -rf \"\$harbor_dump\"' EXIT; curl -fsSL --retry 3 -o \"\$harbor_dump/dump.gz\" 'https://bucket.s3.amazonaws.com/db.sql.gz?X-Amz-Signature=abc&X-Amz-Expires=600' && gunzip < \"\$harbor_dump/dump.gz\" | mysql -u 'foo' -p'bar' 'my_db')",
+    ],
+    'postgres .zip' => [
+        'postgres',
+        'https://example.com/dumps/db.zip',
+        "(set -o pipefail; harbor_dump=\$(mktemp -d); trap 'rm -rf \"\$harbor_dump\"' EXIT; curl -fsSL --retry 3 -o \"\$harbor_dump/dump.zip\" 'https://example.com/dumps/db.zip' && unzip -p \"\$harbor_dump/dump.zip\" | psql 'postgres://foo:bar@127.0.0.1:5432/my_db' -v ON_ERROR_STOP=1)",
+    ],
+    'no extension is read as plain SQL' => [
+        'mariadb',
+        'https://example.com/latest-dump',
+        "(set -o pipefail; harbor_dump=\$(mktemp -d); trap 'rm -rf \"\$harbor_dump\"' EXIT; curl -fsSL --retry 3 -o \"\$harbor_dump/dump.sql\" 'https://example.com/latest-dump' && cat \"\$harbor_dump/dump.sql\" | mariadb -u 'foo' -p'bar' 'my_db')",
+    ],
+    'a quote in the URL stays quoted' => [
+        'mysql',
+        "https://example.com/it's.sql",
+        "(set -o pipefail; harbor_dump=\$(mktemp -d); trap 'rm -rf \"\$harbor_dump\"' EXIT; curl -fsSL --retry 3 -o \"\$harbor_dump/dump.sql\" 'https://example.com/it'\\''s.sql' && cat \"\$harbor_dump/dump.sql\" | mysql -u 'foo' -p'bar' 'my_db')",
+    ],
+]);
+
+test('it only treats https links as URLs', function (string $file, bool $expected) {
+    expect(ImportDatabaseFromSql::isUrl($file))->toBe($expected);
+})->with([
+    ['https://example.com/db.sql', true],
+    ['HTTPS://example.com/db.sql', true],
+    ['http://example.com/db.sql', false],
+    ['/home/forge/db.sql', false],
+]);
+
+test('it hides the query string of a URL in the log', function () {
+    expect(ImportDatabaseFromSql::displayName('https://bucket.s3.amazonaws.com/db.sql.gz?X-Amz-Signature=secret'))
+        ->toBe('https://bucket.s3.amazonaws.com/db.sql.gz')
+        ->and(ImportDatabaseFromSql::displayName('/home/forge/db.sql'))
+        ->toBe('/home/forge/db.sql');
+});

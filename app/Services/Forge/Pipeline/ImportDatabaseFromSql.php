@@ -36,7 +36,7 @@ class ImportDatabaseFromSql
 
     public function attemptImport(ForgeService $service, Closure $next, string $file)
     {
-        $this->information(sprintf('Importing database from %s.', $file));
+        $this->information(sprintf('Importing database from %s.', self::displayName($file)));
 
         if (empty($service->database['DB_USERNAME']) || empty($service->database['DB_PASSWORD'])) {
             $service->setDatabase($service->databaseFromSiteEnvironment());
@@ -111,19 +111,58 @@ class ImportDatabaseFromSql
 
     public function buildImportCommandContent(ForgeService $service, string $file): string
     {
-        $extract = match (pathinfo($file, PATHINFO_EXTENSION)) {
-            'gz' => 'gunzip < '.escapeshellarg($file),
-            'zip' => 'unzip -p '.escapeshellarg($file),
-            default => 'cat '.escapeshellarg($file),
-        };
+        if (self::isUrl($file)) {
+            return $this->buildUrlImportCommandContent($service, $file);
+        }
 
         // Without pipefail a missing or corrupt dump goes unnoticed: the database client gets no input and exits 0.
         return implode(' ', [
             'set -o pipefail;',
-            $extract,
+            $this->buildExtractCommand(pathinfo($file, PATHINFO_EXTENSION), escapeshellarg($file)),
             '|',
             $this->buildDatabaseConnection($service),
         ]);
+    }
+
+    /**
+     * Downloads the dump into a temporary folder on the server, imports it, then removes the folder even when a step fails.
+     * The subshell keeps "exit" and the trap away from Forge's own script.
+     */
+    public function buildUrlImportCommandContent(ForgeService $service, string $url): string
+    {
+        $extension = pathinfo((string) parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION);
+        $extension = in_array($extension, ['gz', 'zip'], true) ? $extension : 'sql';
+        $dump = '"$harbor_dump/dump.'.$extension.'"';
+
+        return sprintf(
+            '(set -o pipefail; harbor_dump=$(mktemp -d); trap \'rm -rf "$harbor_dump"\' EXIT; curl -fsSL --retry 3 -o %s %s && %s | %s)',
+            $dump,
+            escapeshellarg($url),
+            $this->buildExtractCommand($extension, $dump),
+            $this->buildDatabaseConnection($service),
+        );
+    }
+
+    public static function isUrl(string $file): bool
+    {
+        return str_starts_with(strtolower($file), 'https://');
+    }
+
+    /**
+     * A URL without its query string, so a pre-signed link's signature stays out of the CI log.
+     */
+    public static function displayName(string $file): string
+    {
+        return self::isUrl($file) ? strtok($file, '?#') : $file;
+    }
+
+    protected function buildExtractCommand(string $extension, string $quotedPath): string
+    {
+        return match ($extension) {
+            'gz' => 'gunzip < '.$quotedPath,
+            'zip' => 'unzip -p '.$quotedPath,
+            default => 'cat '.$quotedPath,
+        };
     }
 
     protected function buildDatabaseConnection(ForgeService $service): string

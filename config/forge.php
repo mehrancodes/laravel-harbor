@@ -100,7 +100,7 @@ return [
     // Seed the database after first provision (default: false). Set to a class name for a custom seeder.
     'db_seed' => env('FORGE_DB_SEED', false),
 
-    // Import the database via a SQL file on the server (default: null). Supports .sql, .gz, and .zip.
+    // Import the database via a SQL file on the server, or an https:// URL the server downloads (default: null). Supports .sql, .gz, and .zip.
     'db_import_sql' => env('FORGE_DB_IMPORT_SQL', null),
 
     // Flag to perform database import on every deployment, not only first provision (default: false).
