@@ -131,17 +131,14 @@ class ImportDatabaseFromSql
         $databaseType = $service->server->databaseType ?? '';
 
         if (str_contains($databaseType, 'postgres')) {
+            // A URI without a host is read as "user:password" = "host:port", so the host and port are always given.
+            // ON_ERROR_STOP makes psql exit non-zero on a bad statement instead of skipping it.
             return sprintf(
-                'psql postgres://%s:%s%s/%s',
-                $service->database['DB_USERNAME'],
-                $service->database['DB_PASSWORD'],
-                isset($service->database['DB_HOST'])
-                    ? sprintf(
-                        '@%s:%s',
-                        $service->database['DB_HOST'],
-                        $service->database['DB_PORT'] ?? '5432',
-                    )
-                    : '',
+                'psql postgres://%s:%s@%s:%s/%s -v ON_ERROR_STOP=1',
+                rawurlencode((string) $service->database['DB_USERNAME']),
+                rawurlencode((string) $service->database['DB_PASSWORD']),
+                $service->database['DB_HOST'] ?? '127.0.0.1',
+                $service->database['DB_PORT'] ?? '5432',
                 $service->getFormattedDatabaseName(),
             );
         }

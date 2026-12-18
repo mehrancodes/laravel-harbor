@@ -96,9 +96,9 @@ test('it generates import command', function (string $databaseType, string $file
     'mariadb with .zip extension' => ['mariadb', 'db.sql.zip', 'set -o pipefail; unzip -p /path/to/db.sql.zip | mariadb -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
     'mariadb with .sql extension' => ['mariadb', 'db.sql', 'set -o pipefail; cat /path/to/db.sql | mariadb -u foo -pbar -h 1.2.3.4 -P 1234 my_db'],
 
-    'postgres with .gz extension' => ['postgres', 'db.sql.gz', 'set -o pipefail; gunzip < /path/to/db.sql.gz | psql postgres://foo:bar@1.2.3.4:1234/my_db'],
-    'postgres with .zip extension' => ['postgres', 'db.sql.zip', 'set -o pipefail; unzip -p /path/to/db.sql.zip | psql postgres://foo:bar@1.2.3.4:1234/my_db'],
-    'postgres with .sql extension' => ['postgres', 'db.sql', 'set -o pipefail; cat /path/to/db.sql | psql postgres://foo:bar@1.2.3.4:1234/my_db'],
+    'postgres with .gz extension' => ['postgres', 'db.sql.gz', 'set -o pipefail; gunzip < /path/to/db.sql.gz | psql postgres://foo:bar@1.2.3.4:1234/my_db -v ON_ERROR_STOP=1'],
+    'postgres with .zip extension' => ['postgres', 'db.sql.zip', 'set -o pipefail; unzip -p /path/to/db.sql.zip | psql postgres://foo:bar@1.2.3.4:1234/my_db -v ON_ERROR_STOP=1'],
+    'postgres with .sql extension' => ['postgres', 'db.sql', 'set -o pipefail; cat /path/to/db.sql | psql postgres://foo:bar@1.2.3.4:1234/my_db -v ON_ERROR_STOP=1'],
 ]);
 
 test('it executes import command with finished response', function () {
@@ -311,7 +311,7 @@ test('it generates a readiness command that retries as the new database user', f
         ->toContain('seq 1 20', 'sleep 3', $expected);
 })->with([
     'mysql' => ['mysql84', 'mysql -u foo -pbar -h 1.2.3.4 -P 1234 my_db -e "SELECT 1"'],
-    'postgres' => ['postgres16', 'psql postgres://foo:bar@1.2.3.4:1234/my_db -c "SELECT 1"'],
+    'postgres' => ['postgres16', 'psql postgres://foo:bar@1.2.3.4:1234/my_db -v ON_ERROR_STOP=1 -c "SELECT 1"'],
 ]);
 
 test('it imports on a new site only once the database user is ready', function (string $readiness, array $expectedCommands) {
@@ -337,3 +337,11 @@ test('it imports on a new site only once the database user is ready', function (
     'ready' => ['finished', ['check', 'import']],
     'never ready' => ['failed', ['check']],
 ]);
+
+test('it fills in the local Postgres host and port and encodes the credentials', function () {
+    $service = configureMockService(['dbName' => 'my_db'], [], ['databaseType' => 'postgres18']);
+    $service->setDatabase(['DB_USERNAME' => 'pr_x', 'DB_PASSWORD' => 'p@ss/w:rd']);
+
+    expect((new ImportDatabaseFromSql)->buildImportCommandContent($service, '/d.sql'))
+        ->toBe('set -o pipefail; cat /d.sql | psql postgres://pr_x:p%40ss%2Fw%3Ard@127.0.0.1:5432/my_db -v ON_ERROR_STOP=1');
+});
