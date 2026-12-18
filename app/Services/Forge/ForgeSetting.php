@@ -173,7 +173,7 @@ class ForgeSetting
     public bool|string $dbSeed = false;
 
     /**
-     * Path of a SQL file on the server to import into the database.
+     * Path of a SQL file on the server, or an https:// URL the server downloads, to import into the database.
      */
     public ?string $dbImportSql = null;
 
