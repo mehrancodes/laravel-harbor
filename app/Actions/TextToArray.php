@@ -13,12 +13,26 @@ declare(strict_types=1);
 
 namespace App\Actions;
 
-use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 class TextToArray
 {
     use AsAction;
+
+    /**
+     * Matches, in order of preference: a comment line, an assignment with a
+     * quoted value (which may contain ";" and new lines), or any other segment.
+     */
+    private const SEGMENT_PATTERN = '/
+        ^[ \t]*+\#[^\n]*+
+        |
+        [^=;\n]*+ = [ \t]*+
+        (?: "(?:[^"\\\\]++|\\\\.)*+" | \'[^\']*+\' )
+        (?= (?:[ \t]++\#[^;\n]*+)? [ \t\r]*+ (?:;|$) )
+        (?:[ \t]++\#[^;\n]*+)?
+        |
+        [^;\n]++
+    /msx';
 
     public function handle(?string $content): ?array
     {
@@ -26,21 +40,24 @@ class TextToArray
             return [];
         }
 
-        $separator = Str::contains($content, ';') ? ';' : "\n";
+        preg_match_all(self::SEGMENT_PATTERN, $content, $matches);
 
         $output = [];
-        foreach (explode($separator, $content) as $variable) {
-            if (empty($variable)) {
+        foreach ($matches[0] as $variable) {
+            if (str_starts_with(ltrim($variable), '#')) {
                 continue;
             }
 
             $var = explode('=', $variable, 2);
 
-            if (empty($var[0]) || empty($var[1])) {
+            $key = trim($var[0]);
+            $value = rtrim($var[1] ?? '', "\r");
+
+            if ($key === '' || $value === '') {
                 continue;
             }
 
-            $output[$var[0]] = $var[1];
+            $output[$key] = $value;
         }
 
         return $output;

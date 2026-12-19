@@ -64,3 +64,17 @@ it('it converts key/value strings to array by semicolon and new-line', function 
             'expected' => [],
         ],
     ]);
+
+it('handles zero values, spacing, comments and quoted values', function (string $content, array $expected) {
+    expect(TextToArray::run($content))->toBe($expected);
+})
+    ->with([
+        'zero' => ['APP_DEBUG=0', ['APP_DEBUG' => '0']],
+        'spaces after semicolons' => ['A=1; B=2;', ['A' => '1', 'B' => '2']],
+        'windows line endings' => ["A=1\r\nB=2\r\n", ['A' => '1', 'B' => '2']],
+        'comments' => ["# OLD=1; OTHER=2\nA=1; # B=2", ['A' => '1']],
+        'quoted values' => [
+            "A=\"x;y\";B='one\ntwo'\nC=\"3\"",
+            ['A' => '"x;y"', 'B' => "'one\ntwo'", 'C' => '"3"'],
+        ],
+    ]);

@@ -14,8 +14,6 @@ declare(strict_types=1);
 namespace App\Actions;
 
 use App\Traits\Outputifier;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsAction;
 
 class MergeEnvironmentVariables
@@ -25,69 +23,110 @@ class MergeEnvironmentVariables
 
     public function handle(string $source, array $newVariables): string
     {
-        $output = '';
+        $variables = [];
 
-        if (! empty($source)) {
-            $output = $this->searchReplaceExistingVariables($source, $newVariables);
+        foreach ($newVariables as $key => $value) {
+            $variables[$this->normalizeKey((string) $key)] = $value;
         }
 
-        foreach ($newVariables as $newKey => $newValue) {
+        $output = '';
+        $matched = [];
+
+        if (! empty($source)) {
+            $output = $this->searchReplaceExistingVariables($source, $variables, $matched);
+        }
+
+        foreach (array_diff_key($variables, $matched) as $newKey => $newValue) {
             $output .= "$newKey=$newValue\n";
         }
 
         return $output;
     }
 
-    protected function searchReplaceExistingVariables(string $source, array &$newVariables): string
+    protected function searchReplaceExistingVariables(string $source, array $newVariables, array &$matched): string
     {
-        // Determine the separator based on the source string
-        $separator = Str::contains($source, ';') ? ';' : "\n";
+        // A .env file is always separated by new lines. A semicolon is part of the line.
+        $lines = preg_split('/\r?\n/', $source);
         $output = '';
 
-        foreach (explode($separator, $source) as $variable) {
-            // If the variable is empty, add a newline to the output
-            if (empty($variable)) {
+        for ($i = 0; $i < count($lines); $i++) {
+            $line = $lines[$i];
+            $trimmed = trim($line);
+
+            // Empty and whitespace-only lines become empty lines
+            if ($trimmed === '') {
                 $output .= "\n";
                 continue;
             }
 
-            // If the variable is only whitespace, add a newline to the output
-            if (empty(trim($variable))) {
-                $output .= "\n";
+            if (str_starts_with($trimmed, '#')) {
+                $output .= "$line\n";
                 continue;
             }
 
-            if (Str::contains($variable, '#')) {
-                $output .= "$variable\n";
+            // Skip lines that don't contain equals signs (invalid env format)
+            if (! str_contains($line, '=')) {
                 continue;
             }
 
-            // Check if the variable contains an equals sign before attempting to explode
-            if (!Str::contains($variable, '=')) {
-                // Skip lines that don't contain equals signs (invalid env format)
-                continue;
-            }
+            [$key, $value] = explode('=', $line, 2);
+            $key = $this->normalizeKey($key);
 
-            $parts = explode('=', $variable, 2);
-            
-            // Ensure we have both key and value parts
-            if (count($parts) !== 2) {
-                continue;
-            }
+            $end = $this->findEndOfEntry($lines, $i, ltrim($value));
+            $entry = $end === null ? $line : implode("\n", array_slice($lines, $i, $end - $i + 1));
 
-            [$key, $value] = $parts;
-
-            // If the key is empty, issue a warning and skip
-            if (empty($key)) {
+            if ($key === '') {
                 $this->warning("No key found for the assigned value \"$value\" inside your environment variables! Make sure to remove it.");
+                $i = $end ?? $i;
                 continue;
             }
 
-            $value = array_key_exists($key, $newVariables) ? Arr::pull($newVariables, $key) : $value;
+            if (array_key_exists($key, $newVariables)) {
+                $output .= "$key={$newVariables[$key]}\n";
+                $matched[$key] = true;
+            } elseif ($end === null) {
+                // The quote is never closed, so keep the rest of the file as it is
+                return $output.implode("\n", array_slice($lines, $i))."\n";
+            } else {
+                $output .= "$entry\n";
+            }
 
-            $output .= "$key=$value\n";
+            $i = $end ?? $i;
         }
 
         return $output;
+    }
+
+    /**
+     * Find the last line of the entry starting at the given line.
+     * Returns null when the value opens a quote which is never closed properly.
+     */
+    protected function findEndOfEntry(array $lines, int $start, string $value): ?int
+    {
+        if (! str_starts_with($value, '"') && ! str_starts_with($value, "'")) {
+            return $start;
+        }
+
+        $pattern = $value[0] === '"' ? '/^"(?:[^"\\\\]++|\\\\.)*+"/s' : '/^\'[^\']*+\'/';
+
+        for ($end = $start; $end < count($lines); $end++) {
+            if ($end > $start) {
+                $value .= "\n".$lines[$end];
+            }
+
+            if (preg_match($pattern, $value, $match)) {
+                // Only whitespace or a comment may follow the closing quote
+                $rest = ltrim(substr($value, strlen($match[0])));
+
+                return $rest === '' || str_starts_with($rest, '#') ? $end : null;
+            }
+        }
+
+        return null;
+    }
+
+    protected function normalizeKey(string $key): string
+    {
+        return preg_replace('/^export\s+/', '', trim($key));
     }
 }

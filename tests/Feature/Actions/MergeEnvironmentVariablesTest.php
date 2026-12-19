@@ -112,3 +112,39 @@ it('it can merge custom variables with source environment variables securely', f
             'expected' => "APP_NAME=Laravel\n\n\n\nAPP_ENV=production\n\n",
         ],
     ]);
+
+it('keeps semicolons, comments and multiline values intact', function (string $source, array $variables, string $expected) {
+    expect(MergeEnvironmentVariables::run($source, $variables))->toBe($expected);
+})
+    ->with([
+        'semicolons' => [
+            "A=1\n# note; B=2\nC=a;b;c",
+            ['A' => '2'],
+            "A=2\n# note; B=2\nC=a;b;c\n",
+        ],
+        'untouched multiline value' => [
+            "KEY=\"line one\n\n# not a comment\nsay \\\"hi\\\"\"\nB='x\ny'",
+            [],
+            "KEY=\"line one\n\n# not a comment\nsay \\\"hi\\\"\"\nB='x\ny'\n",
+        ],
+        'overridden multiline value' => [
+            "KEY=\"one\ntwo\"\nB=1",
+            ['KEY' => 'new'],
+            "KEY=new\nB=1\n",
+        ],
+        'hash, export, spaces and repeated keys' => [
+            "X=\"a#b\"\nexport Y=1\nZ = 1 # note\nX=old",
+            ['X' => '2', 'Y' => '2', 'Z' => '2'],
+            "X=2\nY=2\nZ=2\nX=2\n",
+        ],
+        'unclosed quote' => [
+            "A=\"open\nrest\nB=1",
+            [],
+            "A=\"open\nrest\nB=1\n",
+        ],
+        'windows line endings' => [
+            "A=1\r\nB=2",
+            ['B' => '3'],
+            "A=1\nB=3\n",
+        ],
+    ]);
