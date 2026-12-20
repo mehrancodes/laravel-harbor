@@ -178,6 +178,11 @@ class ForgeSetting
     public ?string $dbImportSql = null;
 
     /**
+     * Flag to keep values already set in an existing site's .env instead of overwriting them.
+     */
+    public bool $envKeepExisting = false;
+
+    /**
      * Flag to import the SQL file on every deployment, not only first provision.
      */
     public bool $dbImportOnDeployment = false;
@@ -364,6 +369,7 @@ class ForgeSetting
             'db_seed' => [new DBSeed],
             'db_import_sql' => ['nullable', 'string'],
             'db_import_on_deployment' => ['boolean'],
+            'env_keep_existing' => ['boolean'],
             'auto_source_required' => ['boolean'],
             'ssl_required' => ['boolean'],
             'wait_on_ssl' => ['boolean'],
