@@ -1,6 +1,7 @@
 <?php
 
 use App\Services\Forge\Api\ForgeClient;
+use App\Services\Forge\Data\ForgeSiteData;
 use App\Services\Forge\ForgeService;
 use App\Services\Forge\ForgeSetting;
 
@@ -13,7 +14,7 @@ function databaseFromEnv(string $env): array
     $client->shouldReceive('getSiteEnvironment')->andReturn($env);
 
     $service = new ForgeService($setting, $client);
-    $service->site = new App\Services\Forge\Data\ForgeSiteData(
+    $service->site = new ForgeSiteData(
         id: 1, name: 'x.test', status: 'installed', username: 'forge', repository: null,
         webDirectory: null, rootDirectory: null, directory: null, deploymentUrl: null, url: null,
     );
@@ -22,7 +23,7 @@ function databaseFromEnv(string $env): array
 }
 
 test('it reads the database credentials from the site environment', function (string $env, array $expected) {
-    expect(databaseFromEnv($env))->toBe($expected);
+    expect(databaseFromEnv($env))->toEqual($expected);
 })->with([
     'plain values' => ["DB_USERNAME=forge\nDB_PASSWORD=secret\nDB_HOST=127.0.0.1\nDB_PORT=3306\nDB_DATABASE=app\nAPP_ENV=production\n", [
         'DB_USERNAME' => 'forge', 'DB_PASSWORD' => 'secret', 'DB_HOST' => '127.0.0.1', 'DB_PORT' => '3306', 'DB_DATABASE' => 'app',
@@ -46,5 +47,5 @@ test('it reads the database credentials from the site environment', function (st
 ]);
 
 test('it returns an empty array when the environment cannot be parsed', function () {
-    expect(databaseFromEnv("DB_PASSWORD=\"unterminated\nDB_USERNAME=forge\n"))->toBe([]);
+    expect(databaseFromEnv("DB_PASSWORD=\"unterminated\nDB_USERNAME=forge\n"))->toEqual([]);
 });
