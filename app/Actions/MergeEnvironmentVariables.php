@@ -34,7 +34,7 @@ class MergeEnvironmentVariables
 
         $output = $this->merge($source, $variables);
 
-        $this->guardAgainstBreakingTheFile($source, $output, $variables);
+        $this->assertForgeWouldAccept($output);
 
         return $output;
     }
@@ -56,36 +56,18 @@ class MergeEnvironmentVariables
     }
 
     /**
-     * Never hand Forge a file Laravel can no longer read when the old one was fine.
-     *
-     * A value the user chose to write (for example one with an unquoted space) is
-     * their call. So the merge is repeated with harmless values: if that still
-     * breaks the file, the merge itself did it.
+     * Forge refuses a .env file that Laravel cannot parse. Stop here with a clear
+     * message instead of failing later on the API call (or saving a broken file).
      */
-    protected function guardAgainstBreakingTheFile(string $source, string $output, array $variables): void
-    {
-        if (! $this->parses($source) || $this->parses($output)) {
-            return;
-        }
-
-        if ($this->parses($this->merge($source, array_map(fn () => 'x', $variables)))) {
-            return;
-        }
-
-        throw new RuntimeException(
-            'Merging the environment variables would produce a .env file that Laravel cannot parse, so it was not saved. '
-            .'This is a Harbor bug: please report it with the shape of your .env file.'
-        );
-    }
-
-    protected function parses(string $content): bool
+    protected function assertForgeWouldAccept(string $output): void
     {
         try {
-            Dotenv::parse($content);
-
-            return true;
-        } catch (InvalidFileException) {
-            return false;
+            Dotenv::parse($output);
+        } catch (InvalidFileException $e) {
+            throw new RuntimeException(
+                'The merged .env file is invalid and Forge would reject it: '.$e->getMessage()
+                .' Quote values that contain spaces or special characters, for example APP_NAME="My App".'
+            );
         }
     }
 

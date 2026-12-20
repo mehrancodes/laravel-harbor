@@ -44,10 +44,10 @@ it('it can merge custom variables with source environment variables securely', f
             'actual' => [
                 'source' => "APP_NAME=Laravel\n\n",
                 'content' => [
-                    'APP_NAME' => 'Project Name',
+                    'APP_NAME' => '"Project Name"',
                 ],
             ],
-            'expected' => "APP_NAME=Project Name\n\n",
+            'expected' => "APP_NAME=\"Project Name\"\n\n",
         ],
         [
             'actual' => [
@@ -62,10 +62,10 @@ it('it can merge custom variables with source environment variables securely', f
             'actual' => [
                 'source' => '',
                 'content' => [
-                    'APP_NAME' => 'Project Name',
+                    'APP_NAME' => '"Project Name"',
                 ],
             ],
-            'expected' => "APP_NAME=Project Name\n",
+            'expected' => "APP_NAME=\"Project Name\"\n",
         ],
         [
             'actual' => [
@@ -123,9 +123,9 @@ it('keeps semicolons, comments and multiline values intact', function (string $s
             "A=2\n# note; B=2\nC=a;b;c\n",
         ],
         'untouched multiline value' => [
-            "KEY=\"line one\n\n# not a comment\nsay \\\"hi\\\"\"\nB='x\ny'",
+            "KEY=\"line one\n\n# not a comment\nsay \\\"hi\\\"\"\nB=\"x\ny\"",
             [],
-            "KEY=\"line one\n\n# not a comment\nsay \\\"hi\\\"\"\nB='x\ny'\n",
+            "KEY=\"line one\n\n# not a comment\nsay \\\"hi\\\"\"\nB=\"x\ny\"\n",
         ],
         'overridden multiline value' => [
             "KEY=\"one\ntwo\"\nB=1",
@@ -136,11 +136,6 @@ it('keeps semicolons, comments and multiline values intact', function (string $s
             "X=\"a#b\"\nexport Y=1\nZ = 1 # note\nX=old",
             ['X' => '2', 'Y' => '2', 'Z' => '2'],
             "X=2\nY=2\nZ=2\nX=2\n",
-        ],
-        'unclosed quote' => [
-            "A=\"open\nrest\nB=1",
-            [],
-            "A=\"open\nrest\nB=1\n",
         ],
         'windows line endings' => [
             "A=1\r\nB=2",
@@ -165,22 +160,16 @@ it('does not add blank lines when it runs again on its own output', function (st
     'multiline value' => ["A=\"x\ny\"\nAPP_ENV=local\n"],
 ]);
 
-it('refuses to return a file Laravel can no longer read', function () {
-    $broken = new class extends MergeEnvironmentVariables
-    {
-        protected function merge(string $source, array $variables): string
-        {
-            return "A=1\nB=\"x\" junk\n";
-        }
-    };
+it('fails early on anything Forge would reject', function (string $source, array $variables) {
+    MergeEnvironmentVariables::run($source, $variables);
+})
+    ->with([
+        'unquoted value with a space' => ["A=1\n", ['APP_NAME' => 'My App']],
+        'unclosed quote in the middle of the file' => ["A=\"open\nB=1\nC=\"x\"\n", ['B' => '2']],
+        'text after a closing quote' => ["A=\"x\" junk\nB=2\n", ['B' => '3']],
+    ])
+    ->throws(RuntimeException::class, 'Forge would reject');
 
-    $broken->handle("A=1\nB=2\n", ['B' => '3']);
-})->throws(RuntimeException::class, 'cannot parse');
-
-it('leaves an unquoted value with a space to the user', function () {
-    expect(MergeEnvironmentVariables::run("A=1\n", ['APP_NAME' => 'My App']))->toBe("A=1\nAPP_NAME=My App\n");
-});
-
-it('does not block a file that was already unreadable', function () {
-    expect(MergeEnvironmentVariables::run("A=\"open\nB=1\n", ['B' => '2']))->toBe("A=\"open\nB=1\nB=2\n");
+it('accepts the same value once it is quoted', function () {
+    expect(MergeEnvironmentVariables::run("A=1\n", ['APP_NAME' => '"My App"']))->toBe("A=1\nAPP_NAME=\"My App\"\n");
 });
