@@ -20,7 +20,7 @@ it('it can merge custom variables with source environment variables securely', f
                     'APP_KEY' => 'APP_KEY_VALUE',
                 ],
             ],
-            'expected' => "APP_NAME=Laravel\n\nAPP_KEY=APP_KEY_VALUE\nAPP_ENV=local\n\nGOOGLE_API=MY_API_KEY\n",
+            'expected' => "APP_NAME=Laravel\n\nAPP_KEY=APP_KEY_VALUE\nAPP_ENV=local\nGOOGLE_API=MY_API_KEY\n",
         ],
         [
             'actual' => [
@@ -29,7 +29,7 @@ it('it can merge custom variables with source environment variables securely', f
                     'GOOGLE_API' => 'MY_API_KEY',
                 ],
             ],
-            'expected' => "APP_NAME=Laravel\n\nPUSHER_APP_ID=\n\nAPP_ENV=local\n\nGOOGLE_API=MY_API_KEY\n",
+            'expected' => "APP_NAME=Laravel\n\nPUSHER_APP_ID=\n\nAPP_ENV=local\nGOOGLE_API=MY_API_KEY\n",
         ],
         [
             'actual' => [
@@ -38,7 +38,7 @@ it('it can merge custom variables with source environment variables securely', f
                     'GOOGLE_API' => 'MY_API_KEY',
                 ],
             ],
-            'expected' => "APP_NAME=Laravel\n\n\n\nGOOGLE_API=MY_API_KEY\n",
+            'expected' => "APP_NAME=Laravel\n\n\nGOOGLE_API=MY_API_KEY\n",
         ],
         [
             'actual' => [
@@ -47,7 +47,7 @@ it('it can merge custom variables with source environment variables securely', f
                     'APP_NAME' => 'Project Name',
                 ],
             ],
-            'expected' => "APP_NAME=Project Name\n\n\n",
+            'expected' => "APP_NAME=Project Name\n\n",
         ],
         [
             'actual' => [
@@ -56,7 +56,7 @@ it('it can merge custom variables with source environment variables securely', f
                     'APP_KEY' => 'APP_KEY_VALUE',
                 ],
             ],
-            'expected' => "\n\nAPP_KEY=APP_KEY_VALUE\n",
+            'expected' => "\nAPP_KEY=APP_KEY_VALUE\n",
         ],
         [
             'actual' => [
@@ -72,7 +72,7 @@ it('it can merge custom variables with source environment variables securely', f
                 'source' => "APP_NAME=Laravel\n# Here be dragons\nAPP_ENV=local\n",
                 'content' => [],
             ],
-            'expected' => "APP_NAME=Laravel\n# Here be dragons\nAPP_ENV=local\n\n",
+            'expected' => "APP_NAME=Laravel\n# Here be dragons\nAPP_ENV=local\n",
         ],
         // Test cases for GitHub issue #127 - handling empty lines and malformed entries
         [
@@ -82,7 +82,7 @@ it('it can merge custom variables with source environment variables securely', f
                     'APP_ENV' => 'staging',
                 ],
             ],
-            'expected' => "APP_NAME=Laravel\n\n\nAPP_ENV=staging\n\n",
+            'expected' => "APP_NAME=Laravel\n\n\nAPP_ENV=staging\n",
         ],
         [
             'actual' => [
@@ -91,7 +91,7 @@ it('it can merge custom variables with source environment variables securely', f
                     'APP_ENV' => 'staging',
                 ],
             ],
-            'expected' => "APP_NAME=Laravel\nAPP_ENV=staging\n\n",
+            'expected' => "APP_NAME=Laravel\nAPP_ENV=staging\n",
         ],
         [
             'actual' => [
@@ -100,7 +100,7 @@ it('it can merge custom variables with source environment variables securely', f
                     'NEW_VAR' => 'new_value',
                 ],
             ],
-            'expected' => "APP_NAME=Laravel\n\n\n\nAPP_ENV=local\n\nNEW_VAR=new_value\n",
+            'expected' => "APP_NAME=Laravel\n\n\n\nAPP_ENV=local\nNEW_VAR=new_value\n",
         ],
         [
             'actual' => [
@@ -109,7 +109,7 @@ it('it can merge custom variables with source environment variables securely', f
                     'APP_ENV' => 'production',
                 ],
             ],
-            'expected' => "APP_NAME=Laravel\n\n\n\nAPP_ENV=production\n\n",
+            'expected' => "APP_NAME=Laravel\n\n\n\nAPP_ENV=production\n",
         ],
     ]);
 
@@ -148,3 +148,39 @@ it('keeps semicolons, comments and multiline values intact', function (string $s
             "A=1\nB=3\n",
         ],
     ]);
+
+it('does not add blank lines when it runs again on its own output', function (string $source) {
+    $once = MergeEnvironmentVariables::run($source, ['APP_ENV' => 'staging']);
+    $output = $once;
+
+    foreach (range(1, 5) as $ignored) {
+        $output = MergeEnvironmentVariables::run($output, ['APP_ENV' => 'staging']);
+    }
+
+    expect($output)->toBe($once);
+})->with([
+    'plain' => ["A=1\nB=2\n"],
+    'blank line in the middle' => ["A=1\n\nB=2\n"],
+    'no trailing newline' => ["A=1\nAPP_ENV=local"],
+    'multiline value' => ["A=\"x\ny\"\nAPP_ENV=local\n"],
+]);
+
+it('refuses to return a file Laravel can no longer read', function () {
+    $broken = new class extends MergeEnvironmentVariables
+    {
+        protected function merge(string $source, array $variables): string
+        {
+            return "A=1\nB=\"x\" junk\n";
+        }
+    };
+
+    $broken->handle("A=1\nB=2\n", ['B' => '3']);
+})->throws(RuntimeException::class, 'cannot parse');
+
+it('leaves an unquoted value with a space to the user', function () {
+    expect(MergeEnvironmentVariables::run("A=1\n", ['APP_NAME' => 'My App']))->toBe("A=1\nAPP_NAME=My App\n");
+});
+
+it('does not block a file that was already unreadable', function () {
+    expect(MergeEnvironmentVariables::run("A=\"open\nB=1\n", ['B' => '2']))->toBe("A=\"open\nB=1\nB=2\n");
+});
