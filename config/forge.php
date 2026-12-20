@@ -56,6 +56,10 @@ return [
     // Template for Nginx configuration.
     'nginx_template' => env('FORGE_NGINX_TEMPLATE'),
 
+    // Keep values already set in the site's .env when an existing site is provisioned again. Only keys that are
+    // missing or empty are added from FORGE_ENV_KEYS. A new site always gets all of them (default: false).
+    'env_keep_existing' => env('FORGE_ENV_KEEP_EXISTING', false),
+
     // Key/value pairs for customizing the Nginx template.
     'nginx_variables' => env('FORGE_NGINX_VARIABLES'),
 
