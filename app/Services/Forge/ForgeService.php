@@ -26,6 +26,8 @@ use App\Services\Forge\Data\ForgeJobData;
 use App\Services\Forge\Data\ForgeServerData;
 use App\Services\Forge\Data\ForgeSiteCommandData;
 use App\Services\Forge\Data\ForgeSiteData;
+use Dotenv\Dotenv;
+use Dotenv\Exception\InvalidFileException;
 use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -264,15 +266,25 @@ class ForgeService
     /**
      * Database credentials read from the site's .env, for sites not created in this run.
      *
+     * The file is parsed with phpdotenv, the same parser Laravel uses, so quoting, comments,
+     * `export` and `${VAR}` interpolation resolve the way the site sees them. Only the DB_*
+     * keys used for the import are returned; an unparseable file returns an empty array.
+     *
      * @return array<string, string>
      */
     public function databaseFromSiteEnvironment(): array
     {
+        try {
+            $values = Dotenv::parse($this->siteEnvironmentFile());
+        } catch (InvalidFileException) {
+            return [];
+        }
+
         $database = [];
 
-        foreach (preg_split('/\r?\n/', $this->siteEnvironmentFile()) ?: [] as $line) {
-            if (preg_match('/^\s*(DB_(?:USERNAME|PASSWORD|HOST|PORT|DATABASE))\s*=\s*(.*)$/', $line, $matches)) {
-                $database[$matches[1]] = trim($matches[2], " \t\"'");
+        foreach (['DB_USERNAME', 'DB_PASSWORD', 'DB_HOST', 'DB_PORT', 'DB_DATABASE'] as $key) {
+            if (($values[$key] ?? null) !== null) {
+                $database[$key] = $values[$key];
             }
         }
 
