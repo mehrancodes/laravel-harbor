@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Services\Forge\Pipeline;
 
+use App\Actions\PhpExecutable;
 use App\Services\Forge\ForgeService;
 use App\Traits\Outputifier;
 use Closure;
@@ -40,11 +41,13 @@ class RemoveInertiaSupport
     protected function getInertiaDaemon(ForgeService $service): ?object
     {
         $daemons = $service->daemons();
-        $command = 'php artisan inertia:start-ssr';
+        $php = PhpExecutable::run($service->site->phpVersion ?? $service->setting->phpVersion);
+        // Plain php is what older Harbor versions used.
+        $commands = ['php artisan inertia:start-ssr', $php.' artisan inertia:start-ssr'];
 
         return Arr::first(
             $daemons,
-            fn ($daemon) => $daemon->directory == $service->siteDirectory() && $daemon->command == $command
+            fn ($daemon) => $daemon->directory == $service->siteDirectory() && in_array($daemon->command, $commands, true)
         );
     }
 }

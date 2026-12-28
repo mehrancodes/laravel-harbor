@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Services\Forge\Pipeline;
 
+use App\Actions\PhpExecutable;
 use App\Services\Forge\ForgeService;
 use App\Traits\Outputifier;
 use Closure;
@@ -34,10 +35,13 @@ class EnsureJobScheduled
     private function setupJobIfRequired(ForgeService $service): void
     {
         $jobName = $this->buildScheduledJobName($service->site->name);
-        $command = $this->buildScheduledJobCommand($service->site->username, $service->site->name);
+        $php = PhpExecutable::run($service->site->phpVersion ?? $service->setting->phpVersion);
+        $command = $this->buildScheduledJobCommand($php, $service->site->username, $service->site->name);
+        // Jobs made by older Harbor versions use plain php; they still count as in place.
+        $legacyCommand = $this->buildScheduledJobCommand('php', $service->site->username, $service->site->name);
 
         foreach ($service->jobs() as $job) {
-            if ($job->name === $jobName && $job->command === $command) {
+            if ($job->name === $jobName && in_array($job->command, [$command, $legacyCommand], true)) {
                 $this->information('Scheduler job is already in place.');
 
                 return;
@@ -58,8 +62,8 @@ class EnsureJobScheduled
         return sprintf('%s %s', self::SCHEDULER_JOB_PREFIX, $siteName);
     }
 
-    protected function buildScheduledJobCommand(string $username, string $domain): string
+    protected function buildScheduledJobCommand(string $php, string $username, string $domain): string
     {
-        return sprintf('php /home/%s/%s/artisan schedule:run', $username, $domain);
+        return sprintf('%s /home/%s/%s/artisan schedule:run', $php, $username, $domain);
     }
 }
