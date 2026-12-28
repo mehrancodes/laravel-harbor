@@ -282,6 +282,16 @@ class ForgeSetting
      */
     public ?string $daemons;
 
+    /**
+     * Password of the security rule over the whole site. No rule when empty.
+     */
+    public ?string $authPassword = null;
+
+    /**
+     * Username of the security rule (default: "preview").
+     */
+    public ?string $authUsername = null;
+
     public function __construct()
     {
         $this->init(config('forge'));
@@ -390,7 +400,11 @@ class ForgeSetting
             'deploy_key_private' => ['nullable', 'string', 'required_with:deploy_key_public'],
             'queue_workers' => ['nullable', 'string'],
             'daemons' => ['nullable', 'string'],
+            'auth_password' => ['nullable', 'string', 'required_with:auth_username', 'regex:/^\S+$/'],
+            'auth_username' => ['nullable', 'string'],
         ], [
+            'auth_password.required_with' => 'AUTH_PASSWORD is required when AUTH_USERNAME is set.',
+            'auth_password.regex' => 'AUTH_PASSWORD must not contain spaces; Forge refuses it.',
             'organization.required' => 'Forge Organization ID is required for Harbor v2. Please add it to your Harbor workflow configuration, or use Harbor v1. See: http://laravel-harbor.com/docs/upgrade-to-v2',
         ]);
     }

@@ -10,6 +10,7 @@ use App\Services\Forge\Data\ForgeDatabaseUserData;
 use App\Services\Forge\Data\ForgeDeploymentData;
 use App\Services\Forge\Data\ForgeDomainData;
 use App\Services\Forge\Data\ForgeJobData;
+use App\Services\Forge\Data\ForgeSecurityRuleData;
 use App\Services\Forge\Data\ForgeServerData;
 use App\Services\Forge\Data\ForgeSiteCommandData;
 use App\Services\Forge\Data\ForgeSiteData;
@@ -96,6 +97,13 @@ interface ForgeClient
     public function createDatabaseUser(string|int $serverId, array $payload): void;
 
     public function deleteDatabaseUser(string|int $serverId, string|int $databaseUserId): void;
+
+    /**
+     * @return array<int, ForgeSecurityRuleData>
+     */
+    public function listSecurityRules(string|int $serverId, string|int $siteId): array;
+
+    public function createSecurityRule(string|int $serverId, string|int $siteId, array $payload): void;
 
     /**
      * @return array<int, ForgeDomainData>

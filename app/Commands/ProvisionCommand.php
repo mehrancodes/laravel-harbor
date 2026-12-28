@@ -22,6 +22,7 @@ use App\Services\Forge\Pipeline\CreateWebhook;
 use App\Services\Forge\Pipeline\DeploySite;
 use App\Services\Forge\Pipeline\EnableInertiaSupport;
 use App\Services\Forge\Pipeline\EnsureJobScheduled;
+use App\Services\Forge\Pipeline\EnsureSecurityRule;
 use App\Services\Forge\Pipeline\FindServer;
 use App\Services\Forge\Pipeline\FindSite;
 use App\Services\Forge\Pipeline\ImportDatabaseFromSql;
@@ -65,6 +66,7 @@ class ProvisionCommand extends Command
                 CreateWebhook::class,
                 RunOptionalCommands::class,
                 EnsureJobScheduled::class,
+                EnsureSecurityRule::class,
                 CreateDaemons::class,
                 CreateQueueWorkers::class,
                 PutCommentOnPullRequest::class,

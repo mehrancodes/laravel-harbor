@@ -23,6 +23,7 @@ use App\Services\Forge\Data\ForgeDatabaseUserData;
 use App\Services\Forge\Data\ForgeDeploymentData;
 use App\Services\Forge\Data\ForgeDomainData;
 use App\Services\Forge\Data\ForgeJobData;
+use App\Services\Forge\Data\ForgeSecurityRuleData;
 use App\Services\Forge\Data\ForgeServerData;
 use App\Services\Forge\Data\ForgeSiteCommandData;
 use App\Services\Forge\Data\ForgeSiteData;
@@ -73,6 +74,13 @@ class ForgeService
      * Whether the deployment started in this run finished, when it was followed for the seed. Null when not followed.
      */
     public ?bool $deploymentFinished = null;
+
+    /**
+     * Login of the security rule made in this run. Null when no rule was made, so the login is never shown for a rule that already existed.
+     *
+     * @var array{username: string, password: string}|null
+     */
+    public ?array $securityLogin = null;
 
     public function __construct(public ForgeSetting $setting, public ForgeClient $client) {}
 
@@ -438,6 +446,19 @@ class ForgeService
     public function deleteJob(string|int $jobId): void
     {
         $this->client->deleteJob($this->setting->server, $jobId);
+    }
+
+    /**
+     * @return array<int, ForgeSecurityRuleData>
+     */
+    public function securityRules(): array
+    {
+        return $this->client->listSecurityRules($this->setting->server, $this->site->id);
+    }
+
+    public function createSecurityRule(array $payload): void
+    {
+        $this->client->createSecurityRule($this->setting->server, $this->site->id, $payload);
     }
 
     /**
