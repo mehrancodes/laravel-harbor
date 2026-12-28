@@ -122,3 +122,28 @@ test('it does nothing when scheduler is disabled', function () {
 
     expect($result)->toBe($service);
 });
+
+test('it creates a scheduler job with the site php version', function () {
+    $service = configureMockService(['jobSchedulerRequired' => true, 'server' => '936639'], ['phpVersion' => 'php84', 'name' => 'a.test']);
+
+    $service->client->shouldReceive('listJobs')->once()->andReturn([]);
+    $service->client->shouldReceive('createJob')->once()->with('936639', [
+        'name' => 'Harbor scheduler a.test',
+        'command' => 'php8.4 /home/forge/a.test/artisan schedule:run',
+        'frequency' => 'minutely',
+        'user' => 'forge',
+    ]);
+
+    (new EnsureJobScheduled())($service, fn ($s) => $s);
+});
+
+test('it keeps an old plain php scheduler job and adds no second one', function () {
+    $service = configureMockService(['jobSchedulerRequired' => true, 'server' => '936639'], ['phpVersion' => 'php84', 'name' => 'a.test']);
+
+    $service->client->shouldReceive('listJobs')->once()->andReturn([
+        new ForgeJobData(id: 7, name: 'Harbor scheduler a.test', command: 'php /home/forge/a.test/artisan schedule:run', user: 'forge'),
+    ]);
+    $service->client->shouldNotReceive('createJob');
+
+    (new EnsureJobScheduled())($service, fn ($s) => $s);
+});

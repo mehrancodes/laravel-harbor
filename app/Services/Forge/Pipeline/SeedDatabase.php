@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Services\Forge\Pipeline;
 
+use App\Actions\PhpExecutable;
 use App\Services\Forge\ForgeService;
 use App\Traits\Outputifier;
 use Closure;
@@ -79,25 +80,8 @@ class SeedDatabase
 
         return trim(sprintf(
             '%s artisan db:seed --force %s',
-            self::phpExecutable($service->site->phpVersion ?? $service->setting->phpVersion ?? 'php'),
+            PhpExecutable::run($service->site->phpVersion ?? $service->setting->phpVersion),
             $seeder
         ));
-    }
-
-    /**
-     * Forge's phpVersion strings don't exactly map to the executable.
-     * For example php83 corresponds to the php8.3 executable.
-     * This workaround assumes no minor versions above 9!
-     */
-    public static function phpExecutable(string $phpVersion): string
-    {
-        // Forge sends the site's version as "php85" on some calls and as the label "PHP 8.5" on others.
-        $digits = preg_replace('/\D/', '', $phpVersion);
-
-        if (strlen($digits) < 2) {
-            return 'php';
-        }
-
-        return 'php'.substr($digits, 0, 1).'.'.substr($digits, 1);
     }
 }

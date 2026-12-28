@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace App\Services\Forge\Pipeline;
 
+use App\Actions\PhpExecutable;
 use App\Services\Forge\ForgeService;
 use App\Traits\Outputifier;
 use Closure;
@@ -38,12 +39,17 @@ class EnableInertiaSupport
         return $next($service);
     }
 
+    protected function php(ForgeService $service): string
+    {
+        return PhpExecutable::run($service->site->phpVersion ?? $service->setting->phpVersion);
+    }
+
     protected function addDaemonToStartInertiaSsr(ForgeService $service): void
     {
         $this->information('Create a daemon for Inertia.js SSR.');
 
         $service->createDaemon([
-            'command' => 'php artisan inertia:start-ssr',
+            'command' => $this->php($service).' artisan inertia:start-ssr',
             'user' => $service->site->username,
             'directory' => $service->siteDirectory(),
             'name' => 'Inertia SSR',
@@ -55,7 +61,7 @@ class EnableInertiaSupport
     {
         $script = $service->siteDeploymentScript();
 
-        if (! str_contains($script, $command = 'php artisan inertia:stop-ssr')) {
+        if (! str_contains($script, $command = $this->php($service).' artisan inertia:stop-ssr')) {
             $this->information('Including stop command for Inertia SSR in deploy script.');
 
             $service->updateSiteDeploymentScript($script."\n\n$command");
