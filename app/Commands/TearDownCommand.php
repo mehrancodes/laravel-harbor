@@ -49,6 +49,8 @@ class TearDownCommand extends Command
                 RemoveExistingDeployKey::class,
                 RemoveDaemons::class,
                 RemoveTaskScheduler::class,
+                // Again: a deployment can start while the steps above run.
+                WaitForRunningDeployment::class,
                 DestroySite::class,
             ])
             ->then(fn () => $this->success('Environment teardown successful! All provisioned resources have been removed.'));

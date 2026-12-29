@@ -78,8 +78,22 @@ test('teardown waits for a running deployment before removing anything and delet
     $firstRemoval = array_key_first(array_filter($calls, fn ($c) => $c !== 'deployments GET'));
     $deleteAt = array_search('site DELETE', $calls, true);
 
-    expect(count($deployments))->toBe(3)
-        ->and($firstRemoval)->toBeGreaterThan(end($deployments))
+    // Three polls until it has ended, and one more right before the delete.
+    expect(count($deployments))->toBe(4)
+        ->and($firstRemoval)->toBeGreaterThan($deployments[2])
+        ->and($deployments[3])->toBe($deleteAt - 1)
+        ->and($deleteAt)->toBe(array_key_last($calls));
+});
+
+test('teardown waits again for a deployment that started while it was removing things', function () {
+    [, $log] = teardownWithDeployments(['finished', 'running', 'finished']);
+
+    $this->artisan('teardown')->assertExitCode(0);
+
+    $calls = $log->getArrayCopy();
+    $deleteAt = array_search('site DELETE', $calls, true);
+
+    expect(array_slice($calls, $deleteAt - 2, 2))->toBe(['deployments GET', 'deployments GET'])
         ->and($deleteAt)->toBe(array_key_last($calls));
 });
 
@@ -100,6 +114,6 @@ test('teardown does not wait when there is no deployment or it has ended', funct
     $this->artisan('teardown')->doesntExpectOutputToContain('may be left on the server')->assertExitCode(0);
     $calls = $log->getArrayCopy();
 
-    expect(array_keys(array_filter($calls, fn ($c) => $c === 'deployments GET')))->toHaveCount(1)
+    expect(array_keys(array_filter($calls, fn ($c) => $c === 'deployments GET')))->toHaveCount(2)
         ->and($calls)->toContain('site DELETE');
 })->with([[null], ['finished'], ['failed']]);
