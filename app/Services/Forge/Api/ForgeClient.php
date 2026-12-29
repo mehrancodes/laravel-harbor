@@ -49,6 +49,8 @@ interface ForgeClient
      */
     public function listDeployments(string|int $serverId, string|int $siteId): array;
 
+    public function getDeploymentOutput(string|int $serverId, string|int $siteId, string|int $deploymentId): string;
+
     public function runSiteCommand(string|int $serverId, string|int $siteId, string $command): void;
 
     /**

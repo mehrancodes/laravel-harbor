@@ -125,6 +125,13 @@ class SaloonForgeClient implements ForgeClient
         return array_map(static fn (array $resource) => ForgeDeploymentData::fromResource($resource), $resources);
     }
 
+    public function getDeploymentOutput(string|int $serverId, string|int $siteId, string|int $deploymentId): string
+    {
+        $payload = $this->sendRequest(Method::GET, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/deployments/{$deploymentId}/log"));
+
+        return (string) (JsonApiData::attributes(JsonApiData::data($payload))['output'] ?? '');
+    }
+
     public function runSiteCommand(string|int $serverId, string|int $siteId, string $command): void
     {
         $this->sendRequest(Method::POST, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/commands"), [

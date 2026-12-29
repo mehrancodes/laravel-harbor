@@ -51,6 +51,13 @@ class CommentService
         return $this;
     }
 
+    public function setDeploymentFailure(): CommentService
+    {
+        $this->collection->push($this->getOutputArray(new DeploymentFailureBuilder()));
+
+        return $this;
+    }
+
     public function toArray(): array
     {
         return $this->collection->toArray();
