@@ -47,7 +47,7 @@ class ProvisionCommand extends Command
 
     protected $description = 'Deploys the preview environment on a new site.';
 
-    public function handle(ForgeService $service): void
+    public function handle(ForgeService $service): int
     {
         Pipeline::send($service)
             ->through([
@@ -74,8 +74,16 @@ class ProvisionCommand extends Command
                 EnableInertiaSupport::class,
             ])
             ->then(function () use ($service) {
+                if ($service->deploymentFinished === false) {
+                    $this->failCommand('Provisioning failed: the deployment did not succeed. Site Link: '.$service->getSiteLink());
+
+                    return;
+                }
+
                 $this->success('Provisioning complete! Your environment is now set up and ready to use.');
                 $this->success('Site Link: '.$service->getSiteLink());
             });
+
+        return $service->deploymentFinished === false ? self::FAILURE : self::SUCCESS;
     }
 }
