@@ -44,6 +44,13 @@ class CommentService
         return $this;
     }
 
+    public function setSecurityLogin(string $username, string $password): CommentService
+    {
+        $this->collection->push($this->getOutputArray(new SecurityLoginBuilder($username, $password)));
+
+        return $this;
+    }
+
     public function toArray(): array
     {
         return $this->collection->toArray();

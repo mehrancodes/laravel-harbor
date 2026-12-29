@@ -52,6 +52,13 @@ class PutCommentOnPullRequest
             );
         }
 
+        if ($service->securityLogin !== null) {
+            $this->commentService->setSecurityLogin(
+                $service->securityLogin['username'],
+                $service->securityLogin['password'],
+            );
+        }
+
         return $this->commentService->toMarkdown();
     }
 }

@@ -157,4 +157,10 @@ return [
 
     // The daemons to create on a Forge server
     'daemons' => env('FORGE_DAEMONS'),
+
+    // Password for one Forge security rule over the whole site. Leave empty for no rule.
+    'auth_password' => env('AUTH_PASSWORD'),
+
+    // Username for that rule (default: "preview"). Needs AUTH_PASSWORD.
+    'auth_username' => env('AUTH_USERNAME'),
 ];

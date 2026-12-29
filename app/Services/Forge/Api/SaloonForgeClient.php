@@ -15,6 +15,7 @@ use App\Services\Forge\Data\ForgeDatabaseUserData;
 use App\Services\Forge\Data\ForgeDeploymentData;
 use App\Services\Forge\Data\ForgeDomainData;
 use App\Services\Forge\Data\ForgeJobData;
+use App\Services\Forge\Data\ForgeSecurityRuleData;
 use App\Services\Forge\Data\ForgeServerData;
 use App\Services\Forge\Data\ForgeSiteCommandData;
 use App\Services\Forge\Data\ForgeSiteData;
@@ -270,6 +271,18 @@ class SaloonForgeClient implements ForgeClient
     public function deleteDatabaseUser(string|int $serverId, string|int $databaseUserId): void
     {
         $this->sendRequest(Method::DELETE, $this->endpoint("/servers/{$serverId}/database/users/{$databaseUserId}"));
+    }
+
+    public function listSecurityRules(string|int $serverId, string|int $siteId): array
+    {
+        $resources = $this->paginate($this->endpoint("/servers/{$serverId}/sites/{$siteId}/security-rules"));
+
+        return array_map(static fn (array $resource) => ForgeSecurityRuleData::fromResource($resource), $resources);
+    }
+
+    public function createSecurityRule(string|int $serverId, string|int $siteId, array $payload): void
+    {
+        $this->sendRequest(Method::POST, $this->endpoint("/servers/{$serverId}/sites/{$siteId}/security-rules"), $payload);
     }
 
     public function listDomains(string|int $serverId, string|int $siteId): array
