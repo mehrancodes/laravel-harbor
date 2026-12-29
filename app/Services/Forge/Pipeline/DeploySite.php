@@ -25,10 +25,20 @@ class DeploySite
     {
         $this->information('Start deploying the site.');
 
-        // Only a seed on a new site needs the deployment to have finished (composer install, migrations).
-        $followDeployment = $service->siteNewlyMade && (bool) $service->setting->dbSeed;
+        // A seed on a new site needs the deployment to have finished (composer install, migrations), even without waitOnDeploy.
+        $follow = (bool) $service->setting->waitOnDeploy || ($service->siteNewlyMade && (bool) $service->setting->dbSeed);
 
-        $service->deploySite($service->setting->waitOnDeploy, $followDeployment);
+        $service->deploySite($follow);
+
+        if ($service->deploymentFinished === false) {
+            $this->failCommand('The deployment failed or did not finish in time.');
+
+            $output = $service->failedDeploymentOutput();
+
+            $this->warning($output !== null && trim($output) !== ''
+                ? "Deployment output:\n".$output
+                : 'Deployment output unavailable. See the deployment log: '.$service->deploymentLogLink());
+        }
 
         return $next($service);
     }
