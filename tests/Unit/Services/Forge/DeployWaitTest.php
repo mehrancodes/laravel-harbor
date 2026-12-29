@@ -1,13 +1,14 @@
 <?php
 
 use App\Services\Forge\Data\ForgeDeploymentData;
+use App\Services\Forge\Data\ForgeServerData;
 use App\Services\Forge\Pipeline\DeploySite;
 use App\Services\Forge\Pipeline\SeedDatabase;
 use Illuminate\Support\Sleep;
 
 beforeEach(function () {
     Sleep::fake();
-    $this->service = configureMockService(['server' => '1', 'timeoutSeconds' => 60], ['status' => 'installed']);
+    $this->service = configureMockService(['server' => '1', 'organization' => 'acme', 'timeoutSeconds' => 60], ['status' => 'installed']);
 });
 
 test('without waitOnDeploy the deployment is not followed', function () {
@@ -92,7 +93,7 @@ test('a failed deployment shows its output, and a log link when the output canno
     $fetchable ? $expectation->andReturn('composer exploded') : $expectation->andThrow(new RuntimeException('boom'));
 
     expect($this->service->failedDeploymentOutput())->toBe($fetchable ? 'composer exploded' : null)
-        ->and($this->service->deploymentLogLink())->toContain('/servers/1/sites/1');
+        ->and($this->service->deploymentLogLink())->toContain('https://forge.laravel.com/');
 
     (new DeploySite)($this->service, fn () => 'next');
 })->with([true, false]);
@@ -153,4 +154,12 @@ test('a failed seed command stays a warning and the run goes on', function () {
     $this->service->shouldReceive('waitForSiteCommand')->andReturnArg(0);
 
     expect((new SeedDatabase)($this->service, fn () => 'next'))->toBe('next');
+});
+
+test('the log link uses the organization, the server name and the site id', function () {
+    $this->service->setting->organization = 'acme';
+    $this->service->server = new ForgeServerData(1, 'Mellow Hill x2f', null);
+
+    expect($this->service->deploymentLogLink())
+        ->toBe('https://forge.laravel.com/acme/mellow-hill-x2f/'.$this->service->site->id);
 });

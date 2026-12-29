@@ -384,9 +384,17 @@ class ForgeService
         }
     }
 
+    /**
+     * The site's page in the Forge dashboard: organization, server name, site id.
+     */
     public function deploymentLogLink(): string
     {
-        return sprintf('https://forge.laravel.com/servers/%s/sites/%s', $this->setting->server, $this->site->id);
+        return sprintf(
+            'https://forge.laravel.com/%s/%s/%s',
+            $this->setting->organization,
+            Str::slug((string) $this->server?->name),
+            $this->site->id
+        );
     }
 
     public function executeSiteCommand(string $command): void
