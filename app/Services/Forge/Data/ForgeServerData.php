@@ -13,6 +13,7 @@ class ForgeServerData
         public ?string $name,
         public ?string $ipAddress,
         public ?string $databaseType = null,
+        public ?string $slug = null,
     ) {
         //
     }
@@ -26,6 +27,7 @@ class ForgeServerData
             name: $attributes['name'] ?? null,
             ipAddress: $attributes['ip_address'] ?? null,
             databaseType: $attributes['database_type'] ?? null,
+            slug: $attributes['slug'] ?? null,
         );
     }
 }

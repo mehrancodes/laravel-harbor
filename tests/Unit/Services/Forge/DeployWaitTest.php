@@ -156,10 +156,18 @@ test('a failed seed command stays a warning and the run goes on', function () {
     expect((new SeedDatabase)($this->service, fn () => 'next'))->toBe('next');
 });
 
-test('the log link uses the organization, the server name and the site id', function () {
+test('the log link uses the organization, the server slug and the site id', function () {
     $this->service->setting->organization = 'acme';
-    $this->service->server = new ForgeServerData(1, 'Mellow Hill x2f', null);
+    $this->service->server = new ForgeServerData(1, 'mellow-hill', null, slug: 'mellow-hill-x2f');
 
     expect($this->service->deploymentLogLink())
         ->toBe('https://forge.laravel.com/acme/mellow-hill-x2f/'.$this->service->site->id);
+});
+
+test('the log link falls back to the server name when Forge sends no slug', function () {
+    $this->service->setting->organization = 'acme';
+    $this->service->server = new ForgeServerData(1, 'Mellow Hill', null);
+
+    expect($this->service->deploymentLogLink())
+        ->toBe('https://forge.laravel.com/acme/mellow-hill/'.$this->service->site->id);
 });

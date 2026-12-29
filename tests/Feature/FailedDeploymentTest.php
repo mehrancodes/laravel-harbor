@@ -16,7 +16,7 @@ function provisionWithDeployments(array $deploymentsAfterTrigger, ?MockResponse 
     configureForgeProvisioning(['wait_on_deploy' => true]);
 
     $responses = [
-        MockResponse::make(['data' => ['id' => '111111', 'type' => 'servers', 'attributes' => ['name' => 'mellow-hill']]]),
+        MockResponse::make(['data' => ['id' => '111111', 'type' => 'servers', 'attributes' => ['name' => 'mellow-hill', 'slug' => 'mellow-hill-x2f']]]),
         MockResponse::make(['data' => []]),
         MockResponse::make(['data' => [
             'id' => '1',
@@ -66,7 +66,7 @@ test('provision exits 1 and gives a link when the deployment output cannot be fe
     provisionWithDeployments([deployment(11, 'failed')], MockResponse::make(['message' => 'boom'], 500));
 
     $this->artisan('provision')
-        ->expectsOutputToContain('/mellow-hill/1')
+        ->expectsOutputToContain('/mellow-hill-x2f/1')
         ->doesntExpectOutputToContain('Provisioning complete!')
         ->assertExitCode(1);
 });
