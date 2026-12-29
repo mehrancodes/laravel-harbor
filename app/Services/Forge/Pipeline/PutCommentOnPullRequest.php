@@ -52,6 +52,10 @@ class PutCommentOnPullRequest
             );
         }
 
+        if ($service->deploymentFinished === false) {
+            $this->commentService->setDeploymentFailure();
+        }
+
         if ($service->securityLogin !== null) {
             $this->commentService->setSecurityLogin(
                 $service->securityLogin['username'],
