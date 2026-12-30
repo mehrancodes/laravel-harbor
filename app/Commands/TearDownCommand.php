@@ -23,6 +23,7 @@ use App\Services\Forge\Pipeline\RemoveExistingDeployKey;
 use App\Services\Forge\Pipeline\RemoveInertiaSupport;
 use App\Services\Forge\Pipeline\RemoveTaskScheduler;
 use App\Services\Forge\Pipeline\RunOptionalCommands;
+use App\Services\Forge\Pipeline\WaitForRunningDeployment;
 use App\Traits\Outputifier;
 use Illuminate\Support\Facades\Pipeline;
 use LaravelZero\Framework\Commands\Command;
@@ -41,12 +42,15 @@ class TearDownCommand extends Command
             ->through([
                 FindServer::class,
                 FindSiteOrFail::class,
+                WaitForRunningDeployment::class,
                 RemoveInertiaSupport::class,
                 RunOptionalCommands::class,
                 RemoveDatabaseUser::class,
                 RemoveExistingDeployKey::class,
                 RemoveDaemons::class,
                 RemoveTaskScheduler::class,
+                // Again: a deployment can start while the steps above run.
+                WaitForRunningDeployment::class,
                 DestroySite::class,
             ])
             ->then(fn () => $this->success('Environment teardown successful! All provisioned resources have been removed.'));

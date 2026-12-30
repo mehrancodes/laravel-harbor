@@ -584,6 +584,27 @@ class ForgeService
         return false;
     }
 
+    /**
+     * Waits until the site's latest deployment has ended (finished, failed or cancelled), or there is none.
+     * Returns false when FORGE_TIMEOUT_SECONDS ran out first.
+     */
+    public function waitForRunningDeploymentToEnd(): bool
+    {
+        $timeoutAt = time() + (int) $this->setting->timeoutSeconds;
+
+        do {
+            $deployment = $this->latestDeployment();
+
+            if (! $deployment || in_array($deployment->status, ['finished', 'failed', 'failed-build', 'cancelled'], true)) {
+                return true;
+            }
+
+            Sleep::for(5)->seconds();
+        } while (time() <= $timeoutAt);
+
+        return false;
+    }
+
     protected function latestDeployment(): ?ForgeDeploymentData
     {
         return collect($this->client->listDeployments($this->setting->server, $this->site->id))
