@@ -23,7 +23,7 @@ Harbor is a CLI tool that creates a preview site on [Laravel Forge](https://forg
 
 ## Project Status
 
-I'm no longer adding new features to Harbor. Building and testing them needs a Laravel Forge account, which I can't afford to keep for this. Pull requests with new features are still very welcome.
+I'm no longer adding new features to Harbor. Building and testing them needs a Laravel Forge account, which I no longer keep for this project. Pull requests with new features are still very welcome.
 
 ## Documentation
 
@@ -47,7 +47,7 @@ For preview servers that run queues and Redis:
 
 ## Getting Help
 
-I can still help you set up Harbor, or fix or check something for you. [Open an issue](https://github.com/mehrancodes/laravel-harbor/issues/new) and tell me what you need. We can also arrange a call.
+I can still help you set up Harbor, or fix or check something for you. [Open an issue](https://github.com/mehrancodes/laravel-harbor/issues/new) or email me at [mehran.rasulian@gmail.com](mailto:mehran.rasulian@gmail.com) and tell me what you need. We can also arrange a call.
 
 ## License
 
