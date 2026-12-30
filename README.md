@@ -1,7 +1,7 @@
 [![Actions Status](https://github.com/mehrancodes/laravel-harbor/actions/workflows/run-tests.yml/badge.svg?event=pull_request)](https://github.com/mehrancodes/laravel-harbor/actions)
 
-# Laravel Harbor
-### On-demand preview environments on Laravel Forge
+# Harbor for Laravel Forge
+### On-demand preview environments for pull requests
 
 ## Table of Contents
 
@@ -9,7 +9,6 @@
 - [Project Status](#project-status)
 - [Documentation](#documentation)
 - [Requirements](#requirements)
-- [Getting Help](#getting-help)
 - [License](#license)
 
 ## Introduction
@@ -42,12 +41,8 @@ For preview servers that run queues and Redis:
 - Use a separate Redis instance per role (cache, queue, sessions) when needed.
 - Monitor memory use, evictions, out-of-memory events and queue lag.
 
-## Getting Help
-
-I can still help you set up Harbor, or fix or check something for you. [Open an issue](https://github.com/mehrancodes/laravel-harbor/issues/new) or email me at [mehran.rasulian@gmail.com](mailto:mehran.rasulian@gmail.com) and tell me what you need. We can also arrange a call.
-
 ## License
 
-Laravel Harbor is open-source software licensed under the [MIT License](LICENSE).
+Harbor is open-source software licensed under the [MIT License](LICENSE).
 
-Laravel Harbor is a community project. It is not affiliated with or endorsed by Laravel.
+Harbor is a community project. It is not affiliated with or endorsed by Laravel.
