@@ -4,6 +4,8 @@ use App\Services\Forge\Api\Exceptions\ForgeApiException;
 use App\Services\Forge\Api\ForgeConnector;
 use App\Services\Forge\Api\SaloonForgeClient;
 use App\Services\Forge\Api\Support\CursorPaginator;
+use App\Services\Forge\Exceptions\ValidationException;
+use App\Services\Forge\ForgeSetting;
 use Illuminate\Support\Sleep;
 use Saloon\Http\Faking\MockClient;
 use Saloon\Http\Faking\MockResponse;
@@ -80,9 +82,35 @@ test('other errors are not retried', function (int $status) {
     $mock->assertSentCount(1);
 })->with([500, 422]);
 
-test('the setting defaults to 3 and rejects a negative number', function () {
-    expect(config('forge.rate_limit_retries'))->toBe(3);
+// Everything else the settings require, so that only the retry count can fail.
+$setting = function (mixed $retries) {
+    config([
+        'forge.token' => 'token',
+        'forge.organization' => 'my-org',
+        'forge.server' => '1',
+        'forge.repository' => 'owner/app',
+        'forge.branch' => 'main',
+        'forge.domain' => 'example.test',
+        'forge.git_comment_enabled' => false,
+        'forge.rate_limit_retries' => $retries,
+    ]);
 
-    config(['forge.rate_limit_retries' => -1]);
-    expect(fn () => new \App\Services\Forge\ForgeSetting)->toThrow(\App\Services\Forge\Exceptions\ValidationException::class);
+    return new ForgeSetting;
+};
+
+test('the setting defaults to 3', function () {
+    expect(config('forge.rate_limit_retries'))->toBe(3);
+});
+
+test('a blank retry count keeps the default of 3', function (?string $blank) use ($setting) {
+    expect($setting($blank)->rateLimitRetries)->toBe(3);
+})->with(['empty' => '', 'spaces' => '  ', 'null' => null]);
+
+test('a retry count of 0 is kept', function () use ($setting) {
+    expect($setting('0')->rateLimitRetries)->toBe('0');
+});
+
+test('a negative retry count is rejected', function () use ($setting) {
+    expect(fn () => $setting(-1))
+        ->toThrow(ValidationException::class, 'rate limit retries');
 });

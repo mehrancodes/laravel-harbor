@@ -308,6 +308,11 @@ class ForgeSetting
             $configurations['db_seed'] = self::normalizeDbSeed($configurations['db_seed']);
         }
 
+        // A blank value means the default. Cast to a number it would be 0, which turns the retry off.
+        if (blank($configurations['rate_limit_retries'] ?? null)) {
+            unset($configurations['rate_limit_retries']);
+        }
+
         // Warn only when the deprecated env var is explicitly set and the new one is not.
         if (getenv('FORGE_GITHUB_DEPLOY_KEY') !== false && getenv('FORGE_DEPLOY_KEY') === false) {
             $this->warning('---> FORGE_GITHUB_DEPLOY_KEY is deprecated. Please switch to FORGE_DEPLOY_KEY.');
