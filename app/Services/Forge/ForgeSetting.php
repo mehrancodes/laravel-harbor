@@ -133,6 +133,11 @@ class ForgeSetting
     public string|int $timeoutSeconds;
 
     /**
+     * How many times a request is sent again after Forge answers 429 Too Many Requests.
+     */
+    public string|int $rateLimitRetries = 3;
+
+    /**
      * Flag to enable Quick Deploy.
      */
     public bool $quickDeploy;
@@ -303,6 +308,11 @@ class ForgeSetting
             $configurations['db_seed'] = self::normalizeDbSeed($configurations['db_seed']);
         }
 
+        // A blank value means the default. Cast to a number it would be 0, which turns the retry off.
+        if (blank($configurations['rate_limit_retries'] ?? null)) {
+            unset($configurations['rate_limit_retries']);
+        }
+
         // Warn only when the deprecated env var is explicitly set and the new one is not.
         if (getenv('FORGE_GITHUB_DEPLOY_KEY') !== false && getenv('FORGE_DEPLOY_KEY') === false) {
             $this->warning('---> FORGE_GITHUB_DEPLOY_KEY is deprecated. Please switch to FORGE_DEPLOY_KEY.');
@@ -385,6 +395,7 @@ class ForgeSetting
             'wait_on_ssl' => ['boolean'],
             'wait_on_deploy' => ['boolean'],
             'timeout_seconds' => ['required', 'int', 'min:0'],
+            'rate_limit_retries' => ['integer', 'min:0'],
             'git_comment_enabled' => ['required', 'boolean'],
             'git_issue_number' => ['exclude_if:git_comment_enabled,false', 'required', 'string'],
             'git_token' => ['exclude_if:git_comment_enabled,false', 'required', 'string'],
