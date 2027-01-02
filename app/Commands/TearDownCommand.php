@@ -36,7 +36,7 @@ class TearDownCommand extends Command
 
     protected $description = 'Removes the provisioned environment.';
 
-    public function handle(ForgeService $service): void
+    public function handle(ForgeService $service): int
     {
         Pipeline::send($service)
             ->through([
@@ -53,6 +53,10 @@ class TearDownCommand extends Command
                 WaitForRunningDeployment::class,
                 DestroySite::class,
             ])
-            ->then(fn () => $this->success('Environment teardown successful! All provisioned resources have been removed.'));
+            ->then(function () {
+                $this->success('Environment teardown successful! All provisioned resources have been removed.');
+            });
+
+        return $service->siteNotFound ? self::FAILURE : self::SUCCESS;
     }
 }
