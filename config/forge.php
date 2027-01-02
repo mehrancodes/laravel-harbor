@@ -122,6 +122,10 @@ return [
     // Set the Forge timeout. (default: 180).
     'timeout_seconds' => env('FORGE_TIMEOUT_SECONDS', 180),
 
+    // How many times to resend a request after Forge answers 429 Too Many Requests (default: 3, 0 = no retry).
+    // Harbor waits for the Retry-After seconds Forge sends (60 if missing) before each retry.
+    'rate_limit_retries' => env('FORGE_RATE_LIMIT_RETRIES', 3),
+
     // Set the git token.
     'git_token' => env('GIT_TOKEN'),
 

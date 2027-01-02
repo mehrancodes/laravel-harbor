@@ -133,6 +133,11 @@ class ForgeSetting
     public string|int $timeoutSeconds;
 
     /**
+     * How many times a request is sent again after Forge answers 429 Too Many Requests.
+     */
+    public string|int $rateLimitRetries = 3;
+
+    /**
      * Flag to enable Quick Deploy.
      */
     public bool $quickDeploy;
@@ -385,6 +390,7 @@ class ForgeSetting
             'wait_on_ssl' => ['boolean'],
             'wait_on_deploy' => ['boolean'],
             'timeout_seconds' => ['required', 'int', 'min:0'],
+            'rate_limit_retries' => ['integer', 'min:0'],
             'git_comment_enabled' => ['required', 'boolean'],
             'git_issue_number' => ['exclude_if:git_comment_enabled,false', 'required', 'string'],
             'git_token' => ['exclude_if:git_comment_enabled,false', 'required', 'string'],
