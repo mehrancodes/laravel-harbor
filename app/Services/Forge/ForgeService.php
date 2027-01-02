@@ -77,6 +77,11 @@ class ForgeService
     public ?bool $deploymentFinished = null;
 
     /**
+     * True when the site lookup of teardown found no site.
+     */
+    public bool $siteNotFound = false;
+
+    /**
      * Id of the deployment started in this run, once Forge lists it.
      */
     public int|string|null $deploymentId = null;
@@ -257,6 +262,16 @@ class ForgeService
         }
 
         return null;
+    }
+
+    /**
+     * The full host name findSite looks for: the suffixed name plus on-forge.com, or the full domain.
+     */
+    public function getSearchedHost(): string
+    {
+        return $this->usesOnForgeDomain()
+            ? $this->getSuffixedSubdomain().'.'.self::ON_FORGE_DOMAIN
+            : $this->getFormattedDomainName();
     }
 
     protected function siteMatches(ForgeSiteData $site): bool
