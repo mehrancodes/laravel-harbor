@@ -28,7 +28,8 @@ class FindSiteOrFail
         $site = $service->findSite($service->setting->server);
 
         if (is_null($site)) {
-            $this->failCommand('---> Site not found.');
+            $service->siteNotFound = true;
+            $this->failCommand('---> Site not found: '.$service->getSearchedHost().'. Nothing was removed.');
 
             return $next;
         }
