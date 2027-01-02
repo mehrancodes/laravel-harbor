@@ -19,6 +19,7 @@ use App\Services\Forge\Data\ForgeSecurityRuleData;
 use App\Services\Forge\Data\ForgeServerData;
 use App\Services\Forge\Data\ForgeSiteCommandData;
 use App\Services\Forge\Data\ForgeSiteData;
+use Illuminate\Support\Sleep;
 use RuntimeException;
 use Saloon\Enums\Method;
 
@@ -28,6 +29,7 @@ class SaloonForgeClient implements ForgeClient
         protected ForgeConnector $connector,
         protected CursorPaginator $paginator,
         protected string $organization,
+        protected int $rateLimitRetries = 3,
     ) {
         //
     }
@@ -333,7 +335,15 @@ class SaloonForgeClient implements ForgeClient
             ? new ForgeRequest($method, $endpoint, $query)
             : new ForgeJsonRequest($method, $endpoint, $payload, $query);
 
-        return ForgeApiResponse::payload($this->connector->send($request));
+        $response = $this->connector->send($request);
+
+        for ($attempt = 0; $response->status() === 429 && $attempt < $this->rateLimitRetries; $attempt++) {
+            Sleep::sleep((int) ($response->header('Retry-After') ?: 60));
+
+            $response = $this->connector->send($request);
+        }
+
+        return ForgeApiResponse::payload($response);
     }
 
     protected function paginate(string $endpoint): array

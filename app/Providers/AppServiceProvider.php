@@ -31,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
                 connector: new ForgeConnector($setting->token, (int) $setting->timeoutSeconds),
                 paginator: new CursorPaginator(),
                 organization: $setting->organization,
+                rateLimitRetries: (int) $setting->rateLimitRetries,
             );
         });
 
